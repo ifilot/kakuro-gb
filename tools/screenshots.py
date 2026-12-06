@@ -19,7 +19,7 @@ from gbharness import GREEN, SHADES, Game  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = "--docs" in sys.argv
 OUT = ROOT / ("docs" if DOCS else "build/screens")
-DOC_SHOTS = {"start", "title", "grid", "playing", "keypad", "combinations", "pause", "quit", "wave", "solved",
+DOC_SHOTS = {"start", "title", "grid", "playing", "keypad", "combinations", "pause", "kept", "wave", "solved",
              "color_keypad", "color_grid"}
 PALETTE = GREEN if DOCS else SHADES
 SCALE = 3
@@ -75,12 +75,9 @@ def main() -> int:
     game.press("start", after=30)
     save(game, "pause")
     game.presses("down", 4)
-    game.press("a", after=30)               # QUIT TO MENU asks first
-    save(game, "quit")
-    game.press("down")
-    game.to_screen("a")                     # quit to the grid
+    game.to_screen("a")                     # QUIT TO MENU: the puzzle is kept
     game.wait(20)
-    save(game, "grid_after")
+    save(game, "kept")
     game.stop()
 
     game = Game(rom, palette=PALETTE)       # a whole 6x6 puzzle, solved
