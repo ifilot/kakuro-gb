@@ -48,6 +48,11 @@ class Game:
             self.symbols[m.group(1)] = int(m.group(2), 16)
         self.pb = PyBoy(str(rom), window="null", sound_emulated=sound, color_palette=palette, cgb=cgb)
         self.pb.set_emulation_speed(0)
+        self.input_reads = 0                    # calls of input_update(), for press_seen()
+        self.pb.hook_register(0, self.addr("input_update"), self._input_read, None)
+
+    def _input_read(self, _context) -> None:
+        self.input_reads += 1
 
     # --- time and buttons ---------------------------------------------------
     def wait(self, frames: int = 1) -> None:
@@ -56,6 +61,20 @@ class Game:
     def press(self, button: str, hold: int = 2, after: int = 4) -> None:
         self.pb.button(button, hold)
         self.wait(hold + after)
+
+    def press_seen(self, button: str) -> None:
+        """A quick press, then waits until the game has read the buttons
+        with it let go. input.c only takes a change for a press: the same
+        button again, before the game saw it released, would be the same
+        press held, however long the game was busy meanwhile."""
+        self.pb.button(button, 2)
+        self.wait(3)                            # let go after 2
+        reads = self.input_reads
+        for _ in range(60):
+            if self.input_reads > reads:
+                return
+            self.wait(1)
+        raise AssertionError(f"{button}: the game did not read the buttons for 60 frames")
 
     def presses(self, button: str, count: int, after: int = 4) -> None:
         for _ in range(count):
@@ -106,7 +125,7 @@ class Game:
                     queue.append(there)
         assert target in paths, f"cell {target} cannot be reached from {start}"
         for d, there in paths[target]:
-            self.press(d, after=2)
+            self.press_seen(d)
             assert self.byte("cur") == there, (d, self.byte("cur"), there)
 
     def enter(self, digit: int) -> None:
