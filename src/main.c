@@ -2,6 +2,7 @@
 /* main.c -- Kakuro for the Game Boy: start-up and the screens. */
 #include <gb/gb.h>
 #include "main.h"
+#include "banks.h"
 #include "clock.h"
 #include "game.h"
 #include "gfx.h"
@@ -21,6 +22,7 @@ void main(void)
     BGP_REG = PAL_NORMAL;
     OBP0_REG = PAL_SPRITE;
     OBP1_REG = PAL_INVERT;
+    SWITCH_ROM(BANK_MENU);
     set_sprite_data(0, SPRITE_TILE_COUNT, sprite_tiles);
     sound_init();
     best_init();

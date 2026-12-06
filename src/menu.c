@@ -6,6 +6,7 @@
  * texts are drawn on canvases (canvas.c), each in tiles of its own, once
  * (that takes frames); the choice has the board's cursor, sprites 0-3, that
  * steps a dot inwards every half second. */
+#pragma bank 3                              /* BANK_MENU: with its graphics, banks.h */
 #include <gb/gb.h>
 #include <gbdk/zx0decompress.h>
 #include "menu.h"
@@ -105,7 +106,7 @@ static void press_line(uint8_t on)
     set_bkg_tiles(PRESS_X, PRESS_Y, PRESS_W, 1, row);
 }
 
-uint8_t splash_screen(void)
+uint8_t splash_screen(void) BANKED
 {
     uint8_t t = 0;
 
@@ -235,7 +236,7 @@ static void title_cursor(uint8_t g)
              card_wide(g) ? 142 : 70, 22);
 }
 
-uint8_t title_screen(void)
+uint8_t title_screen(void) BANKED
 {
     uint8_t g, k, r, choice = puzzle_group(current);
     uint8_t column = card_col(choice);      /* kept on a wide card, for up and down */
@@ -383,7 +384,7 @@ static void grid_info(uint8_t k)
     canvas_show(T_INFO, 0, INFO_Y);
 }
 
-uint8_t grid_screen(void)
+uint8_t grid_screen(void) BANKED
 {
     uint8_t g = puzzle_group(current), first = group_first[g], count = group_count[g];
     uint8_t pages = (count + PER_PAGE - 1) / PER_PAGE;

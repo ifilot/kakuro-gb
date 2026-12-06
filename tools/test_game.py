@@ -5,7 +5,7 @@
    music from the fade-in and START to the title, on DMG and Color. The
    title's cards and the grid's cursor, to the page after past its edge.
 1. Every puzzle, in order: the puzzle in memory (cells, givens, sums, runs)
-   against src/puzzles.c and against the .puz files themselves, the board
+   against src/puzzle_data.c and against the .puz files themselves, the board
    on screen tile by tile, and then the puzzle solved with the D-pad and the
    keypad. Every tenth puzzle first gets a wrong last digit, which must be
    refused ("NOT YET RIGHT"). A solved puzzle must lead on the wave to the
@@ -57,9 +57,9 @@ def c_array(text: str, name: str) -> list[int]:
 
 
 def load_model() -> list[dict]:
-    """The puzzles as the ROM stores them (src/puzzles.c), checked against
-    the .puz files with the givens the generator adds."""
-    text = (ROOT / "src/puzzles.c").read_text()
+    """The puzzles as the ROM stores them (src/puzzles.c, src/puzzle_data.c),
+    checked against the .puz files with the givens the generator adds."""
+    text = (ROOT / "src/puzzles.c").read_text() + (ROOT / "src/puzzle_data.c").read_text()
     gn, gs, gf, gc = (c_array(text, k) for k in ("group_n", "group_stars", "group_first", "group_count"))
     offsets, data = c_array(text, "puzzle_offset"), c_array(text, "puzzle_data")
     puzzles = []
@@ -385,8 +385,8 @@ def vram_matches(game: Game, first: int = 1, last: int = GFX["GAME_TILE_COUNT"] 
 
 
 def gfx_array(name: str) -> list[int]:
-    """An array of src/gfx.c."""
-    body = re.search(rf"{name}\[\d+\] = {{(.*?)}};", (ROOT / "src/gfx.c").read_text(), re.S).group(1)
+    """An array of src/gfx*.c."""
+    body = re.search(rf"{name}\[\d+\] = {{(.*?)}};", "".join(f.read_text() for f in sorted((ROOT / "src").glob("gfx*.c"))), re.S).group(1)
     return [int(x, 16) for x in re.findall(r"0x([0-9A-F]{2})", body)]
 
 
@@ -550,9 +550,9 @@ def quit_test(rom: str, model: list[dict]) -> None:
 
 def header_test(rom: str) -> None:
     data = Path(rom).read_bytes()
-    check(data[0x147] == 0x00, f"header: cartridge type {data[0x147]:#04x}, want 0x00 (ROM only)")
+    check(data[0x147] == 0x01, f"header: cartridge type {data[0x147]:#04x}, want 0x01 (MBC1)")
     check(data[0x149] == 0x00, f"header: RAM size {data[0x149]:#04x}, want 0x00")
-    check(data[0x148] == 0x00 and len(data) == 32768, "header: not a 32 KiB ROM")
+    check(data[0x148] == 0x02 and len(data) == 128 * 1024, "header: not a 128 KiB ROM")
     check(data[0x143] == 0x80, "header: not marked for the Game Boy Color too")
 
 

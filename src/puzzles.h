@@ -14,6 +14,6 @@ extern const unsigned char group_first[GROUP_COUNT], group_count[GROUP_COUNT];
  * nibbles (0 black, 1-9 the solution digit) padded to a byte, the number of
  * givens, and their indices in the inner grid. */
 extern const unsigned int puzzle_offset[PUZZLE_COUNT];
-extern const unsigned char puzzle_data[];
+extern const unsigned char puzzle_data[];   /* in BANK_PUZZLES */
 
 #endif

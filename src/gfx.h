@@ -68,4 +68,9 @@ extern const unsigned char wave_delay[WAVE_LINES], wave_ease[WAVE_WIDTH + 1];
 extern const unsigned char game_tiles[], menu_tiles[];
 extern const unsigned char sprite_tiles[], tiny_font[];
 
+/* Banks (banks.h): game_tiles, cgb_cell_tiles, chip_tiles and tiny_font in
+ * BANK_PANEL (gfx_game.c); menu_tiles, frame_*, sprite_tiles and scene_*_zx0
+ * in BANK_MENU (gfx_menu.c); the wave tables and scene_colours in bank 0
+ * (gfx.c). */
+
 #endif

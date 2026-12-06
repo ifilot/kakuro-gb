@@ -8,6 +8,7 @@
  * take frames for a row of cells. */
 #include <gb/gb.h>
 #include <string.h>
+#include "banks.h"
 #include "canvas.h"
 #include "gfx.h"
 #include "video.h"
@@ -130,12 +131,18 @@ static void text_shade(uint8_t shade)
     shade_b = shade & 2 ? 0xFF : 0;
 }
 
+/* The texts are in the caller's bank, the fonts in BANK_PANEL: each
+ * character is read before switching to the font's bank and back. */
 uint8_t canvas_text(uint8_t x, uint8_t y, const char *s, uint8_t shade)
 {
+    uint8_t bank = CURRENT_BANK;
+    char c;
     text_shade(shade);
-    while (*s) {
+    while ((c = *s++)) {
+        SWITCH_ROM(BANK_PANEL);
         /* the font's tiles: black on white, so plane 0 is the glyph */
-        glyph(x, y, game_tiles + ((uint16_t)(T_FONT + *s++ - 32) << 4), 2, 7);
+        glyph(x, y, game_tiles + ((uint16_t)(T_FONT + c - 32) << 4), 2, 7);
+        SWITCH_ROM(bank);
         x += 8;
     }
     return x;
@@ -156,20 +163,28 @@ static uint8_t tiny_advance(uint8_t w)
 uint8_t canvas_tiny(uint8_t x, uint8_t y, const char *s, uint8_t shade)
 {
     const uint8_t *g;
+    uint8_t bank = CURRENT_BANK;
+    char c;
     text_shade(shade);
-    while (*s) {
-        g = tiny_glyph(*s++);
+    while ((c = *s++)) {
+        SWITCH_ROM(BANK_PANEL);
+        g = tiny_glyph(c);
         glyph(x, y, g + 1, 1, 5);
         x += tiny_advance(g[0]);
+        SWITCH_ROM(bank);
     }
     return x;
 }
 
 uint8_t canvas_tiny_width(const char *s)
 {
-    uint8_t w = 0;
-    while (*s)
-        w += tiny_advance(tiny_glyph(*s++)[0]);
+    uint8_t w = 0, bank = CURRENT_BANK;
+    char c;
+    while ((c = *s++)) {
+        SWITCH_ROM(BANK_PANEL);
+        w += tiny_advance(tiny_glyph(c)[0]);
+        SWITCH_ROM(bank);
+    }
     return w;
 }
 

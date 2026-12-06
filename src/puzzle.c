@@ -6,7 +6,9 @@
  * as soon as every run obeys the rules (the generator made sure that only
  * one filling does). The solution is kept for hints.
  */
+#include <gb/gb.h>
 #include <string.h>
+#include "banks.h"
 #include "puzzle.h"
 #include "puzzles.h"
 
@@ -52,7 +54,7 @@ static uint8_t walk(uint8_t head, uint8_t step, uint8_t room, uint8_t *heads, ui
 void puzzle_load(uint8_t k)
 {
     const uint8_t *p = puzzle_data + puzzle_offset[k];
-    uint8_t g, j, r, c, i, v;
+    uint8_t g, j, r, c, i, v, bank = CURRENT_BANK;
 
     group = g = puzzle_group(k);
     n = group_n[g];
@@ -69,6 +71,7 @@ void puzzle_load(uint8_t k)
     memset(head_d, NO_RUN, MAX_CELLS);
 
     /* The inner grid, nibble j at cell i = r * n + c (r, c >= 1). */
+    SWITCH_ROM(BANK_PUZZLES);
     empty = 0;
     j = 0;
     i = n + 1;
@@ -88,6 +91,7 @@ void puzzle_load(uint8_t k)
         cell[i] = CELL_WHITE | CELL_FIXED | solution[i];
         empty--;
     }
+    SWITCH_ROM(bank);
 
     i = 0;
     for (r = 0; r < n; r++)

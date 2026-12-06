@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* panel.c -- the window layer. */
+#pragma bank 2                              /* BANK_PANEL: with the tiles it draws, banks.h */
 #include <gb/gb.h>
 #include <string.h>
 #include "panel.h"
@@ -37,7 +38,7 @@ static uint8_t bar_column(uint8_t k)
     return k < BAR_LEFT ? k : 20 - BAR_LEFT - BAR_RIGHT + k;
 }
 
-void panel_setup(void)
+void panel_setup(void) BANKED
 {
     uint8_t k;
     fill_win_rect(0, 0, 32, 18, SPACE);
@@ -47,17 +48,17 @@ void panel_setup(void)
     move_win(7, wy);
 }
 
-void panel_slide(uint8_t y)
+void panel_slide(uint8_t y) BANKED
 {
     wy_target = y;
 }
 
-uint8_t panel_moving(void)
+uint8_t panel_moving(void) BANKED
 {
     return wy != wy_target;
 }
 
-void panel_update(void)
+void panel_update(void) BANKED
 {
     if (wy == wy_target)
         return;
@@ -147,7 +148,7 @@ static void bar_print(uint8_t tile, uint8_t count, const char *s)
     vram_tiles_later(T_STATUS + tile, count, start);
 }
 
-void status_draw(void)
+void status_draw(void) BANKED
 {
     char *p = run_label(status_text, '[', head_a[cur], 1);
     *p++ = ' ';
@@ -156,14 +157,14 @@ void status_draw(void)
     bar_print(0, BAR_LEFT, status_text);
 }
 
-void status_time(void)
+void status_time(void) BANKED
 {
     char clock[8];
     *put_time(clock, clock_now()) = 0;
     bar_print(BAR_LEFT, BAR_RIGHT, clock);
 }
 
-void status_note(const char *s)
+void status_note(const char *s) BANKED
 {
     *put_str(status_text, s) = 0;
     bar_print(0, BAR_LEFT, status_text);
@@ -262,7 +263,7 @@ static uint8_t run_height(uint8_t r)
     return rows + 1;
 }
 
-void panel_info(uint8_t k)
+void panel_info(uint8_t k) BANKED
 {
     info_puzzle = k;
     info_fits = run_info(0) & run_info(1);
@@ -348,7 +349,7 @@ static void run_strips(uint8_t r, uint8_t y)
     set_win_tiles(0, y, 20, 1, row);
 }
 
-void panel_info_draw(void)
+void panel_info_draw(void) BANKED
 {
     uint8_t x, d, y, row[9];
     char *p;
@@ -404,7 +405,7 @@ void panel_info_draw(void)
     }
 }
 
-void panel_info_close(void)
+void panel_info_close(void) BANKED
 {
     fill_win_rect(0, 1, 20, 17, SPACE);     /* it slides away white */
     if (!drawn)
@@ -420,12 +421,12 @@ static const char *const pause_items[PAUSE_ITEMS] = {
     "RESUME", "REVEAL CELL  +0:30", "START OVER", 0, "QUIT TO MENU"
 };
 
-void panel_pause_music(void)
+void panel_pause_music(void) BANKED
 {
     text_win(2, 2 + PAUSE_MUSIC, music_enabled() ? "MUSIC: ON " : "MUSIC: OFF");
 }
 
-void panel_pause(void)
+void panel_pause(void) BANKED
 {
     uint8_t k;
     fill_win_rect(0, 1, 20, 17, SPACE);
@@ -437,7 +438,7 @@ void panel_pause(void)
     panel_slide(144 - (PAUSE_ITEMS + 3) * 8);
 }
 
-void panel_pause_choice(uint8_t choice)
+void panel_pause_choice(uint8_t choice) BANKED
 {
     uint8_t k;
     for (k = 0; k < PAUSE_ITEMS; k++)
@@ -448,7 +449,7 @@ void panel_pause_choice(uint8_t choice)
 
 #define QUIT_Y 7                            /* the first choice's row */
 
-void panel_quit(void)
+void panel_quit(void) BANKED
 {
     fill_win_rect(0, 1, 20, 17, SPACE);
     text_win(2, 2, "QUIT THIS PUZZLE?");
@@ -461,7 +462,7 @@ void panel_quit(void)
     panel_slide(144 - (QUIT_Y + 4) * 8);
 }
 
-void panel_quit_choice(uint8_t choice)
+void panel_quit_choice(uint8_t choice) BANKED
 {
     text_win(0, QUIT_Y + 1, choice == QUIT_KEEP ? ">" : " ");
     text_win(0, QUIT_Y + 2, choice == QUIT_YES ? ">" : " ");
@@ -486,7 +487,7 @@ void panel_quit_choice(uint8_t choice)
 #error "the overview has room for 6 groups"
 #endif
 
-void panel_overview(uint8_t k, uint16_t seconds, uint16_t best, uint8_t record)
+void panel_overview(uint8_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED
 {
     uint8_t x, w;
     char *p;
@@ -552,7 +553,7 @@ static void count_line(uint8_t first, uint8_t y, uint8_t g, uint8_t solved, uint
     canvas_show_win(first, 1, y);
 }
 
-void panel_overview_counts(void)
+void panel_overview_counts(void) BANKED
 {
     uint8_t g, y = 8, t = T_OVER_LINES;
     count_line(t, y++, NO_RUN, best_solved(0, PUZZLE_COUNT), PUZZLE_COUNT);

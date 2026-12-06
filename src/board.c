@@ -12,6 +12,7 @@
  * Sprites 0-3 are the cursor's corners, 4-13 the keypad keys, 14-21 the
  * keypad's edges. */
 #include <gb/gb.h>
+#include "banks.h"
 #include "board.h"
 #include "puzzle.h"
 #include "gfx.h"
@@ -123,10 +124,12 @@ void board_cursor(uint8_t visible)
 
 void board_setup(void)
 {
-    uint8_t i = 0, r, c, k;
+    uint8_t i = 0, r, c, k, bank = CURRENT_BANK;
+    SWITCH_ROM(BANK_PANEL);
     vram_tiles(0, GAME_TILE_COUNT, game_tiles);
     if (cgb)
         vram_tiles(T_DIGIT, CGB_CELL_COUNT, cgb_cell_tiles);
+    SWITCH_ROM(bank);
     fill_bkg_rect(0, 0, 32, 32, T_BLACK);
     attr_bkg(0, 0, 32, 32, CPAL_PAPER);
     for (r = 0; r < n; r++)

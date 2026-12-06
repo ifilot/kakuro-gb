@@ -4,10 +4,11 @@
 #ifndef MENU_H
 #define MENU_H
 
+#include <gb/gb.h>                          /* BANKED */
 #include <stdint.h>
 
-uint8_t splash_screen(void);                /* at power-on */
-uint8_t title_screen(void);                 /* the logo and the groups */
-uint8_t grid_screen(void);
+uint8_t splash_screen(void) BANKED;         /* at power-on */
+uint8_t title_screen(void) BANKED;          /* the logo and the groups */
+uint8_t grid_screen(void) BANKED;
 
 #endif
