@@ -121,6 +121,7 @@ make test PYTHON=~/.venvs/pyboy/bin/python
 | `make docs` | The pictures above, in Game Boy green -> `docs/` |
 | `make sticker` | Printable cartridge label -> `assets/cartridge/` (requires `rsvg-convert`) |
 | `make sticker-zen` | Five illustrated labels with a verified puzzle -> `assets/cartridge/zen-v2/` |
+| `make testrom` | 512 KiB test image for the flash cartridge -> `build/testrom.gb` (CPLD firmware: `cartridge/cpld/build.sh`) |
 | `make puzzles` | Regenerate `src/puzzles.[ch]` from `assets/puzzles` |
 | `make gfx` | Regenerate `src/gfx.[ch]`; tile sheet in `build/gfx_preview.png` |
 | `make music` | Regenerate `src/music.[ch]` from the notes in `tools/gen_music.py` |

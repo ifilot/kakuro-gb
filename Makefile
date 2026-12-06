@@ -23,7 +23,7 @@ HEADERS = $(wildcard src/*.h)
 OBJECTS = $(patsubst src/%.c,build/obj/%.o,$(SOURCES))
 ROM     = build/kakuro.gb
 
-.PHONY: all run puzzles gfx music listen test screenshots docs sticker sticker-zen site serve clean
+.PHONY: all testrom run puzzles gfx music listen test screenshots docs sticker sticker-zen site serve clean
 
 all: $(ROM)
 
@@ -37,6 +37,18 @@ build/obj/%.o: src/%.c $(HEADERS) Makefile
 $(ROM): $(OBJECTS)
 	$(LCC) $(LCCFLAGS) -o $@ $(OBJECTS)
 	@$(PYTHON) tools/romusage.py $@ build/kakuro.map
+
+# Test image for the gb-cart flash cartridge (512 KiB, MBC1), see
+# cartridge/testrom/main.c; the CPLD firmware is in cartridge/cpld.
+TESTROM = build/testrom.gb
+TESTSRC = cartridge/testrom/main.c cartridge/testrom/flash.s
+
+testrom: $(TESTROM)
+
+$(TESTROM): $(TESTSRC) cartridge/testrom/mkrom.py Makefile
+	@mkdir -p build/testrom
+	$(LCC) -Wl-m -Wm-yn"CARTTEST" -o build/testrom/program.gb $(TESTSRC)
+	$(PYTHON) cartridge/testrom/mkrom.py build/testrom/program.gb $@
 
 # Play it in mGBA (arrows, A = x, B = z, START = Return, SELECT = Backspace).
 run: $(ROM)
