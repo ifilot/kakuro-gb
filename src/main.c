@@ -11,7 +11,7 @@
 #include "sound.h"
 #include "video.h"
 
-uint8_t current;
+uint16_t current;
 
 void main(void)
 {
@@ -28,7 +28,7 @@ void main(void)
     save_init();                            /* after sound_init(): with interrupts on */
     music_enable(0);                       /* the intro starts it with its fade-in */
     clock_init();
-    current = kept != KEPT_NONE ? (uint8_t)kept : 0;   /* the menus open at the kept puzzle */
+    current = kept != KEPT_NONE ? kept : 0;     /* the menus open at the kept puzzle */
 
     for (;;) {
         switch (screen) {

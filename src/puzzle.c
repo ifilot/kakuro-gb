@@ -20,7 +20,7 @@ uint8_t len_a[MAX_CELLS], len_d[MAX_CELLS];
 uint8_t head_a[MAX_CELLS], head_d[MAX_CELLS];
 uint8_t empty;
 
-uint8_t puzzle_group(uint8_t k)
+uint8_t puzzle_group(uint16_t k)
 {
     uint8_t g = 0;
     while (g + 1 < GROUP_COUNT && k >= group_first[g + 1])
@@ -28,7 +28,7 @@ uint8_t puzzle_group(uint8_t k)
     return g;
 }
 
-uint8_t puzzle_number(uint8_t k)
+uint8_t puzzle_number(uint16_t k)
 {
     return k - group_first[puzzle_group(k)] + 1;
 }
@@ -51,9 +51,10 @@ static uint8_t walk(uint8_t head, uint8_t step, uint8_t room, uint8_t *heads, ui
     return total;
 }
 
-void puzzle_load(uint8_t k)
+void puzzle_load(uint16_t k)
 {
-    const uint8_t *p = puzzle_data + puzzle_offset[k];
+    const uint8_t *p = (k < PUZZLES_PER_BANK ? puzzle_data : puzzle_data2)
+                     + (k % PUZZLES_PER_BANK) * PUZZLE_BYTES;
     uint8_t g, j, r, c, i, v, bank = CURRENT_BANK;
 
     group = g = puzzle_group(k);
@@ -70,27 +71,25 @@ void puzzle_load(uint8_t k)
     memset(head_a, NO_RUN, MAX_CELLS);
     memset(head_d, NO_RUN, MAX_CELLS);
 
-    /* The inner grid, nibble j at cell i = r * n + c (r, c >= 1). */
-    SWITCH_ROM(BANK_PUZZLES);
+    /* The inner grid, nibble j at cell i = r * n + c (r, c >= 1), given
+     * when its bit in the mask is set. */
+    SWITCH_ROM(BANK_PUZZLES + (k >= PUZZLES_PER_BANK));
     empty = 0;
     j = 0;
     i = n + 1;
     for (r = 1; r < n; r++, i++)
         for (c = 1; c < n; c++, i++, j++) {
             v = (j & 1) ? p[j >> 1] & 0x0F : p[j >> 1] >> 4;
-            if (v) {
-                solution[i] = v;
+            if (!v)
+                continue;
+            solution[i] = v;
+            if (p[GIVEN_MASK + (j >> 3)] & (uint8_t)(1 << (j & 7)))
+                cell[i] = CELL_WHITE | CELL_FIXED | v;
+            else {
                 cell[i] = CELL_WHITE;
                 empty++;
             }
         }
-    p += (j + 1) >> 1;
-    for (j = *p++; j; j--) {
-        v = *p++;
-        i = (v / (n - 1) + 1) * n + v % (n - 1) + 1;
-        cell[i] = CELL_WHITE | CELL_FIXED | solution[i];
-        empty--;
-    }
     SWITCH_ROM(bank);
 
     i = 0;

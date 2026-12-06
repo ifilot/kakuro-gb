@@ -208,7 +208,8 @@ uint16_t info_masks[2][MAX_COMBOS];         /* bit d: digit d */
 uint16_t info_dim[2];                       /* bit k: combination k lacks a digit already in the run */
 uint16_t info_placed[2];                    /* the digits in the run */
 uint16_t info_fits;                         /* the digits the cell can take, 0 for a given one */
-static uint8_t info_puzzle, drawn, run_rows[2];
+static uint16_t info_puzzle;
+static uint8_t drawn, run_rows[2];
 
 /* The digits of the run other than those of cell `skip`. */
 static uint16_t others(uint8_t head, uint8_t step, uint8_t len, uint8_t skip)
@@ -265,7 +266,7 @@ static uint8_t run_height(uint8_t r)
     return rows + 1;
 }
 
-void panel_info(uint8_t k) BANKED
+void panel_info(uint16_t k) BANKED
 {
     info_puzzle = k;
     info_fits = run_info(0) & run_info(1);
@@ -466,7 +467,7 @@ void panel_pause_choice(uint8_t choice) BANKED
 #error "the overview has room for 6 groups"
 #endif
 
-void panel_overview(uint8_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED
+void panel_overview(uint16_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED
 {
     uint8_t x, w;
     char *p;
@@ -503,7 +504,7 @@ void panel_overview(uint8_t k, uint16_t seconds, uint16_t best, uint8_t record) 
 
 /* A line of counts from tile `first` at window row y: group g (its size and
  * stars; the puzzle's own on a light band) or, for NO_RUN, all of them. */
-static void count_line(uint8_t first, uint8_t y, uint8_t g, uint8_t solved, uint8_t count)
+static void count_line(uint8_t first, uint8_t y, uint8_t g, uint16_t solved, uint16_t count)
 {
     uint8_t w, x1;
     char *p;

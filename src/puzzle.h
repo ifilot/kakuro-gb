@@ -31,13 +31,13 @@ extern uint8_t head_a[MAX_CELLS], head_d[MAX_CELLS];   /* white cells: the black
 extern uint8_t empty;                                  /* white cells without a digit */
 
 /* The group (size and difficulty) of puzzle k. */
-uint8_t puzzle_group(uint8_t k);
+uint8_t puzzle_group(uint16_t k);
 
 /* Puzzle k's number within its group, from 1: what the player sees. */
-uint8_t puzzle_number(uint8_t k);
+uint8_t puzzle_number(uint16_t k);
 
 /* Loads puzzle k (0-based) with only the given digits filled in. */
-void puzzle_load(uint8_t k);
+void puzzle_load(uint16_t k);
 
 /* Every white cell filled, every run's digits different and adding up to its sum? */
 uint8_t puzzle_solved(void);

@@ -66,21 +66,24 @@ def c_array(text: str, name: str) -> list[int]:
 
 
 def load_model() -> list[dict]:
-    """The puzzles as the ROM stores them (src/puzzles.c, src/puzzle_data.c),
-    checked against the .puz files with the givens the generator adds."""
-    text = (ROOT / "src/puzzles.c").read_text() + (ROOT / "src/puzzle_data.c").read_text()
+    """The puzzles as the ROM stores them (src/puzzles.c, src/puzzle_data*.c:
+    32-byte records, nibbles then a mask of the givens), checked against the
+    .puz files with the givens the generator adds."""
+    text = (ROOT / "src/puzzles.c").read_text()
     gn, gs, gf, gc = (c_array(text, k) for k in ("group_n", "group_stars", "group_first", "group_count"))
-    offsets, data = c_array(text, "puzzle_offset"), c_array(text, "puzzle_data")
+    data = c_array((ROOT / "src/puzzle_data.c").read_text(), "puzzle_data")
+    if gf[-1] + gc[-1] > 512:
+        data += c_array((ROOT / "src/puzzle_data2.c").read_text(), "puzzle_data2")
     puzzles = []
     for g in range(len(gn)):
         for k in range(gf[g], gf[g] + gc[g]):
-            n, m, p = gn[g], gn[g] - 1, offsets[k]
+            n, m, p = gn[g], gn[g] - 1, 32 * k
             nib = [(data[p + j // 2] >> (0 if j & 1 else 4)) & 15 for j in range(m * m)]
             sol = [0] * (n * n)
             for j, v in enumerate(nib):
                 sol[(j // m + 1) * n + j % m + 1] = v
-            p += (m * m + 1) // 2
-            given = {(v // m + 1) * n + v % m + 1 for v in data[p + 1:p + 1 + data[p]]}
+            mask = int.from_bytes(bytes(data[p + 25:p + 32]), "little")
+            given = {(j // m + 1) * n + j % m + 1 for j in range(m * m) if mask >> j & 1}
             puzzles.append({"n": n, "stars": gs[g], "group": g, "solution": sol, "given": given})
 
     sources = []
@@ -216,7 +219,7 @@ def wait_panel(game: Game, target: int, frames: int = 60) -> bool:
 
 def check_loaded(game: Game, k: int, p: dict) -> bool:
     n = p["n"]
-    ok = check(game.byte("current") == k and game.byte("n") == n, f"puzzle {k + 1}: not loaded")
+    ok = check(game.word("current") == k and game.byte("n") == n, f"puzzle {k + 1}: not loaded")
     cells = game.bytes("cell", n * n)
     want = [(0x90 | p["solution"][i]) if i in p["given"] else (0x80 if p["solution"][i] else 0)
             for i in range(n * n)]
@@ -468,7 +471,7 @@ def menu_test(rom: str) -> None:
     game.press("down", after=4)
     game.to_screen("a")
     want = first[2] + (9 if count[2] > 9 else 4)
-    check(game.byte("current") == want, f"menu: puzzle {game.byte('current') + 1} opened, want {want + 1}")
+    check(game.word("current") == want, f"menu: puzzle {game.word('current') + 1} opened, want {want + 1}")
     game.stop()
     game = Game(rom)
     game.boot()
@@ -477,7 +480,7 @@ def menu_test(rom: str) -> None:
     game.press("right", after=40)                # past the row's end; a page takes frames to draw
     game.to_screen("a")
     want = PER_PAGE if count[0] > PER_PAGE else 0
-    check(game.byte("current") == first[0] + want, f"menu: right past the edge opened puzzle {game.byte('current') + 1}, want {want + 1}")
+    check(game.word("current") == first[0] + want, f"menu: right past the edge opened puzzle {game.word('current') + 1}, want {want + 1}")
     game.stop()
 
 
@@ -498,7 +501,7 @@ def full_run(rom: str, model: list[dict]) -> None:
         game.to_screen("a")                      # next puzzle
         if k % 25 == 24:
             print(f"  {k + 1} puzzles solved ({time.time() - started:.0f} s)")
-    check(game.byte("current") == 0, "after the last puzzle: not back at puzzle 1")
+    check(game.word("current") == 0, "after the last puzzle: not back at puzzle 1")
     for k in range(len(model)):
         check(best_time(game, k) > 0, f"puzzle {k + 1}: no best time")
     check(game.word("kept") == KEPT_NONE, "after the last puzzle: a puzzle still kept")
@@ -521,7 +524,7 @@ def keep_test(rom: str, model: list[dict]) -> None:
     p = model[1]
     n = p["n"]
     fresh = game.bytes("cell", n * n)
-    check(game.byte("current") == 1, "keep: puzzle 2 not started")
+    check(game.word("current") == 1, "keep: puzzle 2 not started")
     check(game.word("kept") == KEPT_NONE, "keep: kept before its first digit")
     for i in open_cells(game)[:3]:
         game.goto(i)
@@ -548,7 +551,7 @@ def keep_test(rom: str, model: list[dict]) -> None:
     check(on_title(game), "keep: B from the grid did not lead to the title")
     game.to_screen("a")
     game.to_screen("a")                          # puzzle 2 again
-    check(game.byte("current") == 1, "keep: not back at puzzle 2")
+    check(game.word("current") == 1, "keep: not back at puzzle 2")
     check(game.bytes("cell", n * n) == state, "keep: digits not back")
     check(game.word("clock_seconds") >= clock, f"keep: clock {game.word('clock_seconds')}, want {clock} on")
     game.press("start", after=20)
@@ -566,7 +569,7 @@ def keep_test(rom: str, model: list[dict]) -> None:
     game.press("right", after=20)
     game.press("right", after=20)
     game.to_screen("a")                          # puzzle 4
-    check(game.byte("current") == 3, "keep: puzzle 4 not started")
+    check(game.word("current") == 3, "keep: puzzle 4 not started")
     check(game.word("kept") == 1, "keep: puzzle 2 forgotten before puzzle 4 had a digit")
     i = open_cells(game)[0]
     game.goto(i)
@@ -630,7 +633,7 @@ def flash_test(rom: str, model: list[dict]) -> None:
 
     game, cart = power_on(area)                  # switched off and on
     same_state(game, st, "after switching on")
-    check(game.byte("current") == 1, "flash: the menus not at the kept puzzle")
+    check(game.word("current") == 1, "flash: the menus not at the kept puzzle")
     game.to_screen("a")
     game.to_screen("a")                          # puzzle 2
     check(game.bytes("cell", n * n) == state, "flash: digits not back")

@@ -4,15 +4,5 @@
 
 const unsigned char group_n[GROUP_COUNT] = { 6, 7, 7, 8, 8 };
 const unsigned char group_stars[GROUP_COUNT] = { 2, 2, 3, 2, 3 };
-const unsigned char group_first[GROUP_COUNT] = { 0, 10, 30, 40, 60 };
+const unsigned int group_first[GROUP_COUNT] = { 0, 10, 30, 40, 60 };
 const unsigned char group_count[GROUP_COUNT] = { 10, 20, 10, 20, 20 };
-
-const unsigned int puzzle_offset[PUZZLE_COUNT] = {
-    0, 17, 34, 51, 67, 83, 99, 116, 132, 148, 164, 186,
-    208, 230, 252, 275, 297, 319, 341, 364, 386, 408, 430, 452,
-    474, 496, 518, 540, 562, 584, 606, 627, 648, 669, 690, 711,
-    732, 753, 774, 795, 816, 849, 880, 911, 943, 974, 1007, 1039,
-    1072, 1102, 1133, 1165, 1197, 1228, 1259, 1291, 1322, 1353, 1385, 1417,
-    1448, 1482, 1515, 1547, 1578, 1609, 1640, 1671, 1703, 1734, 1766, 1797,
-    1827, 1858, 1890, 1922, 1953, 1983, 2015, 2047
-};

@@ -7,6 +7,6 @@
 
 enum { SCREEN_SPLASH, SCREEN_TITLE, SCREEN_GRID, SCREEN_GAME };
 
-extern uint8_t current;                     /* the puzzle (0-based) */
+extern uint16_t current;                     /* the puzzle (0-based) */
 
 #endif

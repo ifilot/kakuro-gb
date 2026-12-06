@@ -35,7 +35,7 @@ void status_note(uint8_t note) BANKED;
 /* Puzzle k and the combinations of the cursor's runs, over the board: call
  * panel_info_draw() every frame while it is open (it draws the panel once it
  * covers the board) and panel_info_close() before it slides away. */
-void panel_info(uint8_t k) BANKED;
+void panel_info(uint16_t k) BANKED;
 void panel_info_draw(void) BANKED;
 void panel_info_close(void) BANKED;
 void panel_pause(void) BANKED;
@@ -44,7 +44,7 @@ void panel_pause_music(void) BANKED;        /* the music item, after it changed 
 /* Puzzle k solved: its time, the best time before and whether this is a
  * new one, and how many of each group are solved, on a card filling the
  * window. Draw it with the window out of sight; wave_in() brings it in. */
-void panel_overview(uint8_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED;
+void panel_overview(uint16_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED;
 void panel_overview_counts(void) BANKED;    /* the rest, once wave_in() has covered the board */
 
 #endif

@@ -8,12 +8,17 @@
 /* Groups of one size and difficulty: grid size (with the sum row and
  * column), stars, first puzzle, count. */
 extern const unsigned char group_n[GROUP_COUNT], group_stars[GROUP_COUNT];
-extern const unsigned char group_first[GROUP_COUNT], group_count[GROUP_COUNT];
+extern const unsigned int group_first[GROUP_COUNT];
+extern const unsigned char group_count[GROUP_COUNT];
 
-/* Puzzle k at puzzle_data + puzzle_offset[k]: the inner (n-1)x(n-1) grid as
- * nibbles (0 black, 1-9 the solution digit) padded to a byte, the number of
- * givens, and their indices in the inner grid. */
-extern const unsigned int puzzle_offset[PUZZLE_COUNT];
-extern const unsigned char puzzle_data[];   /* in BANK_PUZZLES */
+/* Puzzle k: record k % PUZZLES_PER_BANK of puzzle_data (in BANK_PUZZLES) for
+ * k < PUZZLES_PER_BANK, else of puzzle_data2 (in BANK_PUZZLES + 1). A record:
+ * the inner (n-1)x(n-1) grid as nibbles, high one first (0 black, 1-9 the
+ * solution digit), padded to GIVEN_MASK bytes; then a bit for every given
+ * inner cell j, bit j % 8 of byte GIVEN_MASK + j / 8. */
+#define PUZZLE_BYTES 32
+#define PUZZLES_PER_BANK 512
+#define GIVEN_MASK 25
+extern const unsigned char puzzle_data[], puzzle_data2[];
 
 #endif

@@ -21,7 +21,7 @@ MGBA     ?= mgba-qt
 LCCFLAGS = -Wl-m -Wl-j -Wm-yn"KAKURO" -Wm-yt0x01 -Wm-yo8 -Wm-yc
 
 SOURCES = src/main.c src/game.c src/board.c src/panel.c src/menu.c src/puzzle.c src/save.c \
-          src/clock.c src/input.c src/sound.c src/video.c src/wave.c src/canvas.c src/puzzles.c src/puzzle_data.c \
+          src/clock.c src/input.c src/sound.c src/video.c src/wave.c src/canvas.c src/puzzles.c src/puzzle_data.c src/puzzle_data2.c \
           src/gfx.c src/gfx_game.c src/gfx_menu.c src/music.c src/flash.c
 HEADERS = $(wildcard src/*.h)
 ASM     = src/flash_cmd.s
@@ -51,7 +51,7 @@ $(ROM): $(OBJECTS)
 run: $(ROM)
 	$(MGBA) $(ROM)
 
-# Regenerate src/puzzles.[ch] and src/puzzle_data.c from assets/puzzles
+# Regenerate src/puzzles.[ch] and src/puzzle_data*.c from assets/puzzles
 # (checks every puzzle and adds givens until each has one solution).
 puzzles:
 	$(PYTHON) tools/gen_puzzles.py

@@ -267,9 +267,9 @@ uint16_t best_time(uint16_t k)
     return best_times[k];
 }
 
-uint8_t best_solved(uint16_t first, uint16_t count)
+uint16_t best_solved(uint16_t first, uint16_t count)
 {
-    uint8_t solved = 0;
+    uint16_t solved = 0;
     for (; count; count--, first++)
         if (best_times[first])
             solved++;

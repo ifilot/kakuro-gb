@@ -84,7 +84,7 @@ static void menu_frame(void)
 }
 
 /* "33 OF 80 SOLVED" for count of total */
-static char *put_solved(char *p, uint8_t count, uint8_t total)
+static char *put_solved(char *p, uint16_t count, uint16_t total)
 {
     p = put_num(p, count, 0);
     p = put_str(p, " OF ");
@@ -314,9 +314,10 @@ uint8_t title_screen(void) BANKED
 #define T_PAGES   (T_GKEYS + 20)            /* 10 */
 
 /* Page `page` of the group's cells, and the dots under them. */
-static void grid_page(uint8_t first, uint8_t count, uint8_t page)
+static void grid_page(uint16_t first, uint8_t count, uint8_t page)
 {
-    uint8_t j, x, y, k, pages = (count + PER_PAGE - 1) / PER_PAGE;
+    uint16_t k;
+    uint8_t j, x, y, pages = (count + PER_PAGE - 1) / PER_PAGE;
     canvas_begin(10, 8, C_BLACK);
     for (j = 0; j < PER_PAGE && page * PER_PAGE + j < count; j++) {
         k = first + page * PER_PAGE + j;
@@ -350,7 +351,7 @@ static void grid_cursor(uint8_t j)
 }
 
 /* Puzzle k's preview and details. */
-static void grid_info(uint8_t k)
+static void grid_info(uint16_t k)
 {
     uint8_t map[64], i, r, c, v, o, t;
     uint16_t best = best_time(k);
@@ -388,7 +389,8 @@ static void grid_info(uint8_t k)
 
 uint8_t grid_screen(void) BANKED
 {
-    uint8_t g = puzzle_group(current), first = group_first[g], count = group_count[g];
+    uint8_t g = puzzle_group(current), count = group_count[g];
+    uint16_t first = group_first[g];
     uint8_t pages = (count + PER_PAGE - 1) / PER_PAGE;
     uint8_t j = current - first, k, c, page, rest = 0;
 

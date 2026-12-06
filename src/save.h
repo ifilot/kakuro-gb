@@ -31,7 +31,7 @@ extern uint8_t music_on;
 void save_init(void);                       /* at power-on, with interrupts on */
 
 uint16_t best_time(uint16_t k);
-uint8_t best_solved(uint16_t first, uint16_t count);    /* how many of these are solved */
+uint16_t best_solved(uint16_t first, uint16_t count);    /* how many of these are solved */
 void save_best(uint16_t k, uint16_t seconds);
 
 /* The puzzle being played changes. save_game() keeps puzzle k anew, from
