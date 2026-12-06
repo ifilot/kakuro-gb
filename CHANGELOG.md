@@ -14,6 +14,39 @@ The version is `VERSION` in `src/version.h`, shown on the title screen and
 the website. A release is a tag `vX.Y.Z` on `master`, whose CI publishes the
 ROM with this version's section as notes.
 
+## [2.0.0] - unreleased
+
+Needs the ATF1502 flash cartridge (gameboy-cartridges, CPLD logic 1.x) or
+an emulator: the ROM is MBC1, 128 KiB. It no longer fits the 32 KiB
+ROM-only cartridge that 1.x ran on.
+
+### Added
+
+- Saving in the cartridge's flash: the best times, the puzzle left
+  unsolved (its digits and clock) and the music setting, written after
+  every change. The save is a log in two 4 KiB sectors at the top of bank
+  7; switched off at any moment, the game comes back with the state before
+  or after the last change. Without a writable flash (emulators, the
+  browser) the same state lasts until switching off.
+- A puzzle left unsolved is kept from its first digit: the grid marks it
+  with a dot and STARTED, and opened again it has its digits and clock.
+  The menus open at it after switching on.
+- `tools/savefile.py` decodes the save area from a cartridge dump
+  (`cartflash read`).
+
+### Changed
+
+- The ROM is MBC1, 128 KiB in 8 banks: bank 0 holds the code that runs
+  every frame and on interrupts, the panel and the menus share banks with
+  their graphics, the puzzles take banks 4 and 5, and bank 7 holds the
+  save.
+- QUIT TO MENU no longer asks: the puzzle is kept. START OVER forgets it,
+  and a digit in another puzzle replaces it.
+- The title shows a row a size, with a card for each difficulty, and the
+  stars count out of four.
+- Puzzles are stored as 32-byte records (the digits and a mask of the
+  givens), for up to 1024 puzzles.
+
 ## [1.1.0] - unreleased
 
 ### Added
