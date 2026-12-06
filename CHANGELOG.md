@@ -2,9 +2,24 @@
 
 All notable changes to Kakuro for the Game Boy are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and the project uses [semantic versioning](https://semver.org/).
+and the project uses [semantic versioning](https://semver.org/):
 
-## [Unreleased]
+* **MAJOR**: something players or their cartridge depend on changes
+  incompatibly, such as the cartridge the game needs, or saved data that a
+  new version can no longer read.
+* **MINOR**: new puzzles, features or visible changes.
+* **PATCH**: fixes.
+
+The version is `VERSION` in `src/version.h`, shown on the title screen and
+the website. A release is a tag `vX.Y.Z` on `master`, whose CI publishes the
+ROM with this version's section as notes.
+
+## [1.1.0] - unreleased
+
+### Added
+
+- Cartridge sticker concepts and printable artwork with a solver-checked
+  Kakuro board, plus reproducible label and intro artwork exports.
 
 ### Changed
 
@@ -17,16 +32,6 @@ and the project uses [semantic versioning](https://semver.org/).
 - Show a group's puzzles 20 to a page, with a dot a page under the cells;
   past the left or right edge is the page before or after. Number puzzles
   within their group, on the grid, the pause panel and the overview.
-
-## [1.1.0] - 2026-11-04
-
-### Added
-
-- Cartridge sticker concepts and printable artwork with a solver-checked
-  Kakuro board, plus reproducible label and intro artwork exports.
-
-### Changed
-
 - Replace the opening screen with the four-colour maple, sun and Kakuro
   artwork, a centered blinking PRESS START, and music starting with the fade-in.
 

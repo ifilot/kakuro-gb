@@ -66,6 +66,10 @@ jobs:
             echo "::error::CHANGELOG.md has no section for $version"
             exit 1
           fi
+          if ! grep -q "^## \[$version\] - [0-9]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md: set the release date of $version (it says unreleased)"
+            exit 1
+          fi
           cat release-notes.md
 
       - name: Upload build
