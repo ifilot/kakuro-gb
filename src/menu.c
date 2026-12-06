@@ -16,7 +16,7 @@
 #include "input.h"
 #include "puzzle.h"
 #include "puzzles.h"
-#include "best.h"
+#include "save.h"
 #include "sound.h"
 #include "version.h"
 #include "video.h"
@@ -120,7 +120,7 @@ uint8_t splash_screen(void) BANKED
     canvas_begin(PRESS_W, 1, C_WHITE);
     canvas_text((PRESS_W * 8 - (11 * 8 - 3)) / 2, 0, "PRESS START", C_BLACK);
     canvas_show((uint8_t)T_PRESS, PRESS_X, PRESS_Y);
-    music_enable(1);
+    music_enable(music_on);
     menu_end();
 
     for (;;) {
@@ -327,6 +327,8 @@ static void grid_page(uint8_t first, uint8_t count, uint8_t page)
         canvas_tiny(x + (16 - canvas_tiny_width(text)) / 2, y + 7, text, C_BLACK);
         if (best_time(k))                   /* a check mark, top right */
             canvas_tiny(x + 9, y + 2, "]", C_DARK);
+        if (k == kept)                      /* a dot, top left */
+            canvas_fill(x + 3, y + 3, 3, 3, C_DARK);
     }
     /* Black while the tiles go up, on a page turn: no half old, half new
      * cells; canvas_show() puts the map back after the tiles. */
@@ -380,7 +382,7 @@ static void grid_info(uint8_t k)
     *put_best(text, best) = 0;
     canvas_tiny(40, 11, text, C_WHITE);
     canvas_tiny(4, 18, "STATE", C_LIGHT);
-    canvas_tiny(40, 18, best ? "SOLVED" : "NEW", C_WHITE);
+    canvas_tiny(40, 18, k == kept ? "STARTED" : best ? "SOLVED" : "NEW", C_WHITE);
     canvas_show(T_INFO, 0, INFO_Y);
 }
 
@@ -405,6 +407,8 @@ uint8_t grid_screen(void) BANKED
     canvas_tiny(3, 1, "A: PLAY   B: BACK", C_LIGHT);
     canvas_tiny(77, 1, "]", C_LIGHT);
     canvas_tiny(84, 1, "SOLVED", C_LIGHT);
+    canvas_fill(115, 2, 3, 3, C_LIGHT);
+    canvas_tiny(121, 1, "STARTED", C_LIGHT);
     canvas_show((uint8_t)T_GKEYS, 0, 17);
     grid_cursor(j);
     grid_info(first + j);

@@ -10,7 +10,7 @@
 #include "gfx.h"
 #include "puzzle.h"
 #include "puzzles.h"
-#include "best.h"
+#include "save.h"
 #include "sound.h"
 #include "video.h"
 
@@ -443,29 +443,6 @@ void panel_pause_choice(uint8_t choice) BANKED
     uint8_t k;
     for (k = 0; k < PAUSE_ITEMS; k++)
         text_win(0, 2 + k, k == choice ? ">" : " ");
-}
-
-/* --- quitting ----------------------------------------------------------- */
-
-#define QUIT_Y 7                            /* the first choice's row */
-
-void panel_quit(void) BANKED
-{
-    fill_win_rect(0, 1, 20, 17, SPACE);
-    text_win(2, 2, "QUIT THIS PUZZLE?");
-    text_win(2, 4, "NOTHING IS KEPT:");
-    text_win(2, 5, "YOUR DIGITS AND");
-    text_win(2, 6, "TIME ARE LOST.");
-    text_win(2, QUIT_Y + 1, "KEEP PLAYING");
-    text_win(2, QUIT_Y + 2, "QUIT PUZZLE");
-    panel_quit_choice(QUIT_KEEP);
-    panel_slide(144 - (QUIT_Y + 4) * 8);
-}
-
-void panel_quit_choice(uint8_t choice) BANKED
-{
-    text_win(0, QUIT_Y + 1, choice == QUIT_KEEP ? ">" : " ");
-    text_win(0, QUIT_Y + 2, choice == QUIT_YES ? ">" : " ");
 }
 
 /* --- the overview after a solved puzzle ---------------------------------- */

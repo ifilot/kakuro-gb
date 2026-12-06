@@ -10,13 +10,20 @@
    keypad. Every tenth puzzle first gets a wrong last digit, which must be
    refused ("NOT YET RIGHT"). A solved puzzle must lead on the wave to the
    overview, with the number solved. After the last puzzle every best time
-   must be in the store (work RAM: the cartridge is ROM only).
+   must be in the store, and no puzzle kept.
 2. On the first puzzle: given digits cannot be changed, B and the keypad's
    erase key wipe a cell, the combinations panel against a Python model,
    the hint, and starting over.
-3. Quitting a puzzle asks first; KEEP PLAYING (or B) keeps it, QUIT drops
-   it: opened again it starts afresh. The grid screen marks solved puzzles.
-4. The header: a ROM-only cartridge, without RAM, for the Color too.
+3. A puzzle left unsolved is kept from its first digit: quitting does not
+   ask, the grid marks it, and opened again it has its digits and clock.
+   START OVER forgets it, a digit in another puzzle replaces it. The music
+   setting is kept. The grid screen marks solved puzzles. This is the state
+   in work RAM.
+3a. On the flash cartridge (gbharness.FlashCart in place of the flash):
+   the save written at the first power-on, and the best time, the kept
+   puzzle and the music back after switching off and on; a nearly full log
+   tidied up at a puzzle's start, a full one compacted in play.
+4. The header: MBC1, 128 KiB, without RAM, for the Color too.
 5. On a Game Boy Color: every cell of the first puzzle has its palette,
    and the puzzle is solved through to the overview.
 
@@ -32,12 +39,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from gbharness import SHADES, Game  # noqa: E402
+from gbharness import SHADES, FlashCart, Game  # noqa: E402
 import gen_puzzles  # noqa: E402
+import savefile  # noqa: E402
 
 WIN_MAP, BG_MAP = 0x9C00, 0x9800
 PUZZLE_COUNT = int(re.search(r"#define PUZZLE_COUNT (\d+)", (ROOT / "src/puzzles.h").read_text()).group(1))
 PANEL_CLOSED = 136
+KEPT_NONE = 0xFFFF
 PER_PAGE = 20                                    # menu.c: the grid's cells a page
 failures: list[str] = []
 
@@ -165,11 +174,12 @@ def on_title(game: Game) -> bool:
     return 40 <= game.reg(0xFE00) - 16 < 120
 
 
-def grid_cell(game: Game, j: int) -> tuple[int, int]:
-    """Puzzle j of the grid screen: the shade of its cell, and of a dot of
-    the check mark in its top right (menu.c: solved ones have it)."""
+def grid_cell(game: Game, j: int) -> tuple[int, int, int]:
+    """Puzzle j of the grid screen: the shade of its cell, of a dot of the
+    check mark in its top right (menu.c: solved ones have it) and of the
+    dot in its top left (the kept one has it)."""
     x, y = 8 + 16 * (j % 5), 24 + 16 * (j // 5)
-    return shade(game, x + 8, y + 13), shade(game, x + 11, y + 5)
+    return shade(game, x + 8, y + 13), shade(game, x + 11, y + 5), shade(game, x + 4, y + 4)
 
 
 def status_text(game: Game) -> str:
@@ -491,13 +501,18 @@ def full_run(rom: str, model: list[dict]) -> None:
     check(game.byte("current") == 0, "after the last puzzle: not back at puzzle 1")
     for k in range(len(model)):
         check(best_time(game, k) > 0, f"puzzle {k + 1}: no best time")
+    check(game.word("kept") == KEPT_NONE, "after the last puzzle: a puzzle still kept")
     game.stop()
 
 
-def quit_test(rom: str, model: list[dict]) -> None:
-    """Leaving a puzzle asks first, and it is not kept."""
+def keep_test(rom: str, model: list[dict]) -> None:
+    """A puzzle left unsolved is kept: quitting does not ask, the grid marks
+    it, and opened again it has its digits and clock. START OVER forgets
+    it; a digit in another puzzle makes that one the kept one."""
     game = Game(rom)
     game.boot()
+    check(game.word("kept") == KEPT_NONE, "keep: a puzzle kept at power-on")
+    check(not game.byte("save_on"), "keep: saving to a flash in the emulator")
     for k in (0, 2):                             # puzzles 1 and 3 solved before
         set_best(game, k, 100)
     game.to_screen("a")                          # grid, at puzzle 1's group
@@ -506,45 +521,167 @@ def quit_test(rom: str, model: list[dict]) -> None:
     p = model[1]
     n = p["n"]
     fresh = game.bytes("cell", n * n)
-    check(game.byte("current") == 1, "quit: puzzle 2 not started")
+    check(game.byte("current") == 1, "keep: puzzle 2 not started")
+    check(game.word("kept") == KEPT_NONE, "keep: kept before its first digit")
+    for i in open_cells(game)[:3]:
+        game.goto(i)
+        game.enter(p["solution"][i])
+    check(game.word("kept") == 1, f"keep: puzzle 2 not kept after a digit, {game.word('kept'):#x}")
+    game.wait(200)
+    state = game.bytes("cell", n * n)
+    game.press("start", after=20)
+    clock = game.word("clock_seconds")
+    check(game.word("kept_clock") == clock, f"keep: clock {game.word('kept_clock')} kept at pause, want {clock}")
+    game.presses("down", 3, after=2)             # MUSIC: off and on again
+    for on in (False, True):
+        game.press("a", after=4)
+        label = "MUSIC: ON" if on else "MUSIC: OFF"
+        check(map_text(game, WIN_MAP, 5)[2:].strip() == label, f"pause: {map_text(game, WIN_MAP, 5)!r}, want {label}")
+        check(game.byte("music_on") == on, "pause: the music setting not kept")
+    game.press("down", after=2)                  # QUIT TO MENU: no question
+    game.to_screen("a")
+    game.wait(20)
+    # Puzzles 1 and 3: light, with a check mark; puzzle 2 kept: a dot.
+    marks = [grid_cell(game, j) for j in range(3)]
+    check(marks == [(1, 2, 1), (0, 0, 2), (1, 2, 1)], f"grid: marks {marks}")
+    game.to_screen("b")
+    check(on_title(game), "keep: B from the grid did not lead to the title")
+    game.to_screen("a")
+    game.to_screen("a")                          # puzzle 2 again
+    check(game.byte("current") == 1, "keep: not back at puzzle 2")
+    check(game.bytes("cell", n * n) == state, "keep: digits not back")
+    check(game.word("clock_seconds") >= clock, f"keep: clock {game.word('clock_seconds')}, want {clock} on")
+    game.press("start", after=20)
+    game.presses("down", 2, after=2)             # START OVER: forgotten
+    game.press("a", after=20)
+    check(game.bytes("cell", n * n) == fresh, "keep: digits left after starting over")
+    check(game.word("kept") == KEPT_NONE, "keep: still kept after starting over")
+    i = open_cells(game)[0]                      # kept again, then another puzzle takes over
+    game.goto(i)
+    game.enter(p["solution"][i])
+    check(game.word("kept") == 1, "keep: not kept again")
+    game.press("start", after=20)
+    game.presses("down", 4, after=2)
+    game.to_screen("a")
+    game.press("right", after=20)
+    game.press("right", after=20)
+    game.to_screen("a")                          # puzzle 4
+    check(game.byte("current") == 3, "keep: puzzle 4 not started")
+    check(game.word("kept") == 1, "keep: puzzle 2 forgotten before puzzle 4 had a digit")
+    i = open_cells(game)[0]
+    game.goto(i)
+    game.enter(model[3]["solution"][i])
+    check(game.word("kept") == 3, "keep: puzzle 4 not kept after its digit")
+    game.stop()
+
+
+def flash_test(rom: str, model: list[dict]) -> None:
+    """On the flash cartridge (gbharness.FlashCart: the flash in Python): a
+    save at the first power-on; the best time, the kept puzzle and the music
+    back after switching off and on; a nearly full log tidied up when a
+    puzzle starts, and a full one compacted in play."""
+    def power_on(area: bytes | None) -> tuple[Game, FlashCart]:
+        game = Game(rom)
+        cart = FlashCart(game, area)
+        game.boot()
+        check(game.byte("save_on") == 1, "flash: not found, or saving stopped")
+        return game, cart
+
+    def saved(cart: FlashCart) -> dict:
+        check(not cart.errors, f"flash: {cart.errors[:3]}")
+        st = savefile.parse(cart.area, PUZZLE_COUNT)
+        check(st is not None, "flash: no valid sector")
+        return st or {}
+
+    def same_state(game: Game, st: dict, what: str) -> None:
+        got = (game.word("kept"), game.word("kept_clock"), game.bytes("kept_digits", savefile.KEPT_DIGITS),
+               game.byte("music_on"), [best_time(game, k) for k in range(PUZZLE_COUNT)])
+        want = (st.get("kept"), st.get("clock"), st.get("digits"), st.get("music"), st.get("best"))
+        check(got == want, f"flash, {what}: the game has {got[:4]}, the flash {want[:4]}")
+
+    game, cart = power_on(None)
+    st = saved(cart)
+    check(st.get("generation") == 1 and st.get("count") == PUZZLE_COUNT, f"flash: first save {st.get('generation')}")
+    game.to_screen("a")                          # grid, puzzle 1
+    game.to_screen("a")
+    solve(game, 0, model[0], wrong_first=False)
+    best = best_time(game, 0)
+    game.to_screen("b")                          # the grid
+    game.press("right", after=20)
+    game.to_screen("a")                          # puzzle 2: three digits, then quit
+    p = model[1]
+    n = p["n"]
     for i in open_cells(game)[:3]:
         game.goto(i)
         game.enter(p["solution"][i])
     game.wait(200)
     state = game.bytes("cell", n * n)
     game.press("start", after=20)
-    game.presses("down", 4, after=2)             # QUIT TO MENU
-    game.press("a", after=20)
-    check(map_text(game, WIN_MAP, 2)[2:].strip() == "QUIT THIS PUZZLE?", f"quit: no question, {map_text(game, WIN_MAP, 2)!r}")
-    check(map_text(game, WIN_MAP, 6)[2:].strip() == "TIME ARE LOST.", "quit: the loss not told")
-    game.press("a", after=20)                    # KEEP PLAYING: back to the pause menu
-    check(map_text(game, WIN_MAP, 2)[2:].strip() == "RESUME", "quit: KEEP PLAYING did not return to the pause menu")
-    game.press("b", after=20)
-    check(game.bytes("cell", n * n) == state, "quit: KEEP PLAYING lost digits")
-    game.press("start", after=20)
-    game.presses("down", 3, after=2)             # MUSIC: off and on again
-    for on in (False, True):
-        game.press("a", after=4)
-        label = "MUSIC: ON" if on else "MUSIC: OFF"
-        check(map_text(game, WIN_MAP, 5)[2:].strip() == label, f"pause: {map_text(game, WIN_MAP, 5)!r}, want {label}")
+    game.presses("down", 3, after=2)
+    game.press("a", after=4)                     # MUSIC: OFF
     game.press("down", after=2)
-    game.press("a", after=20)
-    game.press("b", after=20)                    # B: keeps playing too
-    check(map_text(game, WIN_MAP, 2)[2:].strip() == "RESUME", "quit: B did not return to the pause menu")
-    game.press("a", after=20)
-    game.press("down", after=4)                  # QUIT PUZZLE
+    game.to_screen("a")                          # QUIT TO MENU
+    st = saved(cart)
+    check(st.get("best", [0])[0] == best and best, f"flash: best time {st.get('best', [0])[0]}, want {best}")
+    check(st.get("kept") == 1 and st.get("music") == 0, "flash: puzzle 2 or the music not saved")
+    same_state(game, st, "after playing")
+    area = bytes(cart.area)
+    game.stop()
+
+    game, cart = power_on(area)                  # switched off and on
+    same_state(game, st, "after switching on")
+    check(game.byte("current") == 1, "flash: the menus not at the kept puzzle")
     game.to_screen("a")
-    game.wait(20)
-    # Puzzles 1 and 3: light, with a check mark; puzzle 2 left: neither.
-    check([grid_cell(game, j) for j in range(3)] == [(1, 2), (0, 0), (1, 2)],
-          f"grid: marks {[grid_cell(game, j) for j in range(3)]}")
-    game.to_screen("b")
-    check(on_title(game), "quit: B from the grid did not lead to the title")
+    game.to_screen("a")                          # puzzle 2
+    check(game.bytes("cell", n * n) == state, "flash: digits not back")
+    check(game.word("clock_seconds") >= st.get("clock", 0) > 0, "flash: clock not back")
+    check(cart.erases == 0, f"flash: {cart.erases} erases without need")
+    game.stop()
+
+    # A log with 300 bytes left: tidied up as puzzle 2 starts, into sector 1.
+    games = savefile.record(savefile.R_GAME, bytes([1, 0, 40, 0]) + bytes(st.get("digits", [0] * 25)))
+    head = savefile.record(savefile.R_MUSIC, b"\0") + games
+    start = savefile.HEADER + 2 * PUZZLE_COUNT
+    pad = (savefile.SECTOR - start - len(head) - 300) // 4
+    log = head + b"".join(savefile.record(savefile.R_CLOCK, bytes([k & 0xFF, 0])) for k in range(pad))
+    area = savefile.build(PUZZLE_COUNT, {0: best}, log + savefile.record(savefile.R_CLOCK, bytes([40, 0])))
+    game, cart = power_on(area)
+    before = saved(cart)
     game.to_screen("a")
-    game.to_screen("a")                          # puzzle 2 again
-    check(game.byte("current") == 1, "quit: not back at puzzle 2")
-    check(game.bytes("cell", n * n) == fresh, "quit: digits kept after quitting")
-    check(game.word("clock_seconds") <= 1, f"quit: clock kept, {game.word('clock_seconds')}")
+    game.to_screen("a")                          # puzzle 2: tidied up
+    st = saved(cart)
+    check(cart.erases == 1 and st.get("sector") == 1 and st.get("generation") == 2,
+          f"flash: not tidied up at the start ({cart.erases} erases, sector {st.get('sector')})")
+    same_state(game, st, "after tidying up")
+    check(st.get("best") == before.get("best") and st.get("digits") == before.get("digits"), "flash: tidying up lost something")
+    game.stop()
+
+    # A log with 520 bytes left: the 87th change in play compacts it.
+    pad = (savefile.SECTOR - start - len(head) - 520) // 4
+    log = head + b"".join(savefile.record(savefile.R_CLOCK, bytes([40, 0])) for k in range(pad))
+    game, cart = power_on(savefile.build(PUZZLE_COUNT, {0: best}, log))
+    game.to_screen("a")
+    game.to_screen("a")                          # puzzle 2
+    check(cart.erases == 0, "flash: tidied up with 520 bytes left")
+    i = open_cells(game)[-1]
+    game.goto(i)
+    changes = 0
+    while cart.erases == 0 and changes < 120:
+        game.enter(p["solution"][i])
+        game.press("b", after=4)                 # wipe it again
+        changes += 2
+    game.enter(p["solution"][i])
+    game.wait(10)
+    st = saved(cart)
+    check(cart.erases == 1 and st.get("sector") == 1, f"flash: not compacted in play after {changes} changes")
+    same_state(game, st, "after compacting in play")
+    state = game.bytes("cell", n * n)
+    area = bytes(cart.area)
+    game.stop()
+    game, cart = power_on(area)
+    game.to_screen("a")
+    game.to_screen("a")
+    check(game.bytes("cell", n * n) == state, "flash: digits lost across compacting in play")
     game.stop()
 
 
@@ -585,8 +722,10 @@ def main() -> int:
     menu_test(rom)
     print(f"full run: {len(model)} puzzles")
     full_run(rom, model)
-    print("quit")
-    quit_test(rom, model)
+    print("keep")
+    keep_test(rom, model)
+    print("flash cartridge")
+    flash_test(rom, model)
     print("cartridge header")
     header_test(rom)
     print("Game Boy Color")

@@ -38,11 +38,6 @@ void panel_info_close(void) BANKED;
 void panel_pause(void) BANKED;
 void panel_pause_choice(uint8_t choice) BANKED;
 void panel_pause_music(void) BANKED;        /* the music item, after it changed */
-
-/* QUIT TO MENU asks first: the puzzle is not kept. */
-enum { QUIT_KEEP, QUIT_YES };
-void panel_quit(void) BANKED;
-void panel_quit_choice(uint8_t choice) BANKED;
 /* Puzzle k solved: its time, the best time before and whether this is a
  * new one, and how many of each group are solved, on a card filling the
  * window. Draw it with the window out of sight; wave_in() brings it in. */

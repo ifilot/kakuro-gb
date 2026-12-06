@@ -7,7 +7,7 @@
 #include "game.h"
 #include "gfx.h"
 #include "menu.h"
-#include "best.h"
+#include "save.h"
 #include "sound.h"
 #include "video.h"
 
@@ -25,10 +25,10 @@ void main(void)
     SWITCH_ROM(BANK_MENU);
     set_sprite_data(0, SPRITE_TILE_COUNT, sprite_tiles);
     sound_init();
-    best_init();
+    save_init();                            /* after sound_init(): with interrupts on */
     music_enable(0);                       /* the intro starts it with its fade-in */
     clock_init();
-    current = 0;
+    current = kept != KEPT_NONE ? (uint8_t)kept : 0;   /* the menus open at the kept puzzle */
 
     for (;;) {
         switch (screen) {

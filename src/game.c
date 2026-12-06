@@ -3,12 +3,14 @@
  *
  * Buttons on the board: the D-pad moves the cursor to the nearest white
  * cell in that direction, A opens the keypad, B wipes the cell, SELECT shows
- * the combinations and START the pause menu. Nothing of a puzzle is kept
- * when it is left unsolved (the cartridge has no battery RAM): quitting
- * asks first. A solved puzzle shows for a moment, then the overview comes
- * in on a wave; from there A opens the next puzzle and B the puzzle grid.
+ * the combinations and START the pause menu. A puzzle left unsolved is
+ * kept (save.h) from its first digit on: opened again, it comes back with
+ * its digits and clock, until another puzzle gets a digit. A solved puzzle
+ * shows for a moment, then the overview comes in on a wave; from there A
+ * opens the next puzzle and B the puzzle grid.
  */
 #include <gb/gb.h>
+#include <string.h>
 #include "game.h"
 #include "main.h"
 #include "board.h"
@@ -17,7 +19,7 @@
 #include "panel.h"
 #include "puzzle.h"
 #include "puzzles.h"
-#include "best.h"
+#include "save.h"
 #include "sound.h"
 #include "video.h"
 #include "wave.h"
@@ -26,7 +28,7 @@
 #define NOTE_FRAMES  150
 #define SOLVED_FRAMES 60                    /* the solved board shows this long */
 
-enum { M_BOARD, M_KEYPAD, M_INFO, M_PAUSE, M_QUIT, M_SOLVED };
+enum { M_BOARD, M_KEYPAD, M_INFO, M_PAUSE, M_SOLVED };
 
 static uint8_t state, note_time, choice;
 
@@ -43,10 +45,51 @@ static uint8_t first_open(void)
     return 0;
 }
 
+/* The digits of this puzzle into kept_digits (save.h), and back. */
+static void keep_digits(void)
+{
+    uint8_t r, c, i, j = 0, d;
+    memset(kept_digits, 0, KEPT_DIGITS);
+    for (r = 1; r < n; r++)
+        for (c = 1, i = r * n + 1; c < n; c++, i++, j++) {
+            d = cell[i] & CELL_FIXED ? 0 : cell[i] & CELL_DIGIT;
+            kept_digits[j >> 1] |= j & 1 ? d : d << 4;
+        }
+}
+
+static void restore_digits(void)
+{
+    uint8_t r, c, i, j = 0, d;
+    for (r = 1; r < n; r++)
+        for (c = 1, i = r * n + 1; c < n; c++, i++, j++) {
+            d = kept_digits[j >> 1];
+            d = j & 1 ? d & 0x0F : d >> 4;
+            if (d && (cell[i] & (CELL_WHITE | CELL_FIXED)) == CELL_WHITE) {
+                cell[i] = CELL_WHITE | d;
+                empty--;
+            }
+        }
+}
+
+/* The digit at the cursor changed: this puzzle becomes the kept one, or
+ * the kept one takes the change. */
+static void keep_change(void)
+{
+    uint8_t r = cur / n, c = cur % n;
+    if (kept != current) {
+        keep_digits();
+        save_game(current, clock_now());
+    } else
+        save_cell((r - 1) * (n - 1) + c - 1, cell[cur] & CELL_DIGIT, clock_now());
+}
+
 static void start_puzzle(void)
 {
     screen_off();
+    save_tidy();                            /* while the screen is off */
     puzzle_load(current);
+    if (kept == current)
+        restore_digits();
     cur = first_open();
     board_setup();
     panel_setup();
@@ -54,7 +97,7 @@ static void start_puzzle(void)
     state = M_BOARD;
     note_time = 0;
     screen_on();
-    clock_start(0);
+    clock_start(kept == current ? kept_clock : 0);
 }
 
 static void note(const char *text)
@@ -74,7 +117,9 @@ static void solved(void)
     best = best_time(current);
     record = !best || seconds < best;
     if (record)
-        best_set(current, seconds);
+        save_best(current, seconds);
+    if (kept == current)
+        save_end();
     sfx(SFX_SOLVED);
     board_cursor(0);
     status_note("SOLVED!");
@@ -111,11 +156,12 @@ static void put_digit(uint8_t d)
         empty++;
     cell[cur] = CELL_WHITE | d;
     board_draw_cell(cur);
+    if (!empty && puzzle_solved()) {
+        solved();
+        return;
+    }
+    keep_change();
     if (!empty) {
-        if (puzzle_solved()) {
-            solved();
-            return;
-        }
         sfx(SFX_ERROR);
         note("NOT YET RIGHT");
         return;
@@ -171,6 +217,8 @@ static void restart(void)
     cur = first_open();
     clock_start(0);
     status_draw();
+    if (kept == current)                    /* as good as new: nothing to keep */
+        save_end();
 }
 
 static void hint(void)
@@ -229,6 +277,8 @@ uint8_t game_play(void)
                 state = M_INFO;
             } else if (pressed & J_START) {
                 clock_running = 0;
+                if (kept == current)
+                    save_clock(clock_now());
                 board_cursor(0);
                 panel_pause();
                 choice = PAUSE_RESUME;
@@ -282,31 +332,12 @@ uint8_t game_play(void)
                     break;
                 case PAUSE_MUSIC:                   /* stays in the menu */
                     music_enable(!music_enabled());
+                    save_music(music_enabled());
                     panel_pause_music();
                     break;
-                case PAUSE_QUIT:                    /* asks first */
-                    panel_quit();
-                    choice = QUIT_KEEP;
-                    state = M_QUIT;
-                    break;
+                case PAUSE_QUIT:                    /* the puzzle is kept */
+                    return SCREEN_GRID;
                 }
-            }
-            break;
-
-        case M_QUIT:
-            if (repeated & (J_UP | J_DOWN)) {
-                choice ^= 1;
-                panel_quit_choice(choice);
-                sfx(SFX_MOVE);
-            } else if ((pressed & J_B) || ((pressed & (J_A | J_START)) && choice == QUIT_KEEP)) {
-                sfx(SFX_ERASE);                     /* back to the pause menu */
-                panel_pause();
-                choice = PAUSE_QUIT;
-                panel_pause_choice(choice);
-                state = M_PAUSE;
-            } else if (pressed & (J_A | J_START)) {
-                sfx(SFX_SELECT);
-                return SCREEN_GRID;
             }
             break;
 

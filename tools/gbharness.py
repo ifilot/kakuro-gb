@@ -161,3 +161,64 @@ class Game:
 
     def stop(self) -> None:
         self.pb.stop(save=False)
+
+
+class FlashCart:
+    """The ATF1502 flash cartridge's save area for a Game, in place of the
+    flash: PyBoy has none, and the game's flash commands (flash_cmd.s, run
+    from work RAM) would only reach its MBC1. A hook on the one call into
+    them (flash.c's flash_run) does their work on `area` instead, shows it
+    in ROM bank 7 at 0x6000-0x7FFF, and skips the call.
+
+    Like the flash, it refuses to program a byte that is not erased, and
+    checks that the bank is the save bank, odd as the unlock needs. Attach
+    it before the first frame: the game looks for the flash at power-on."""
+
+    BANK, START = 7, 0x6000
+
+    def __init__(self, game: Game, area: bytes | None = None):
+        self.game, self.errors = game, []
+        self.area = bytearray(area if area is not None else b"\xff" * 0x2000)
+        self.erases = self.programmed = 0
+        ram = game.addr("flash_ram")
+        rom = bytes(game.pb.memory[0, 0x0000:0x3FFF])     # PyBoy reads up to 0x3FFF here
+        call = bytes([0xCD, ram & 0xFF, ram >> 8])
+        self.call = rom.find(call)
+        assert self.call > 0 and rom.find(call, self.call + 1) < 0, "no single call into flash_ram"
+        game.pb.memory[self.BANK, self.START:self.START + len(self.area)] = list(self.area)
+        game.pb.hook_register(0, self.call, self._command, None)
+
+    def _show(self, off: int, n: int) -> None:
+        self.game.pb.memory[self.BANK, self.START + off:self.START + off + n] = list(self.area[off:off + n])
+
+    def _command(self, _context) -> None:
+        g, mem = self.game, self.game.pb.memory
+        cmd, addr = g.byte("fl_cmd"), g.word("fl_addr")
+        bank = mem[g.symbols["__current_bank"]]
+        status = 0
+        if bank != self.BANK:
+            self.errors.append(f"flash command {cmd:#04x} in bank {bank}")
+        if cmd == 0x90:
+            g.poke("fl_id", 0, 0xBF)
+            g.poke("fl_id", 1, 0xB5)            # SST39SF010
+        elif cmd == 0x80:
+            off = (addr - self.START) & ~0xFFF
+            self.area[off:off + 0x1000] = b"\xff" * 0x1000
+            self._show(off, 0x1000)
+            self.erases += 1
+        elif cmd == 0xA0:
+            src, n, off = g.word("fl_src"), g.byte("fl_len"), addr - self.START
+            if not 0 <= off <= len(self.area) - n or not n:
+                self.errors.append(f"program {n} bytes at {addr:#06x}")
+                status = 2
+            else:
+                for k in range(n):
+                    if self.area[off + k] != 0xFF:
+                        self.errors.append(f"program over {self.area[off + k]:#04x} at {addr + k:#06x}")
+                    self.area[off + k] &= mem[src + k]
+                self._show(off, n)
+                self.programmed += n
+        else:
+            self.errors.append(f"unknown flash command {cmd:#04x}")
+        g.poke("fl_status", 0, status)
+        g.pb.register_file.PC = self.call + 3   # past the call
