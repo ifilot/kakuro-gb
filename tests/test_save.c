@@ -223,12 +223,11 @@ static void test_power_cuts(void)
     static state_t ref[CUT_OPS + 1];
     state_t got, end;
     long steps, cut;
-    static volatile int n;                  /* across the longjmp */
-    static volatile int tries;
-    int i, at_before = 0, at_after = 0;
-    tries = 0;
+    static volatile int n, tries, at_before, at_after;   /* across the longjmp */
+    int i;
     unsigned long seed0;
 
+    tries = at_before = at_after = 0;
     printf("power cuts\n");
     seed = 7;
     for (i = 0; i < CUT_OPS; i++)
