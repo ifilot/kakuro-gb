@@ -174,14 +174,14 @@ void status_note(uint8_t note) BANKED
 
 /* --- drawing in the 3x5 font --------------------------------------------- */
 
-static const char three_stars[] = "^^^";
+static const char all_stars[] = "^^^^";   /* the last MAX_STARS */
 
-/* The difficulty out of three stars, the missing ones light. */
+/* The difficulty out of MAX_STARS stars, the missing ones light. */
 static uint8_t tiny_stars(uint8_t x, uint8_t y, uint8_t count)
 {
-    canvas_tiny(x, y, three_stars, C_LIGHT);
-    canvas_tiny(x, y, three_stars + 3 - count, C_DARK);
-    return x + canvas_tiny_width(three_stars);
+    canvas_tiny(x, y, all_stars + 4 - MAX_STARS, C_LIGHT);
+    canvas_tiny(x, y, all_stars + 4 - count, C_DARK);
+    return x + canvas_tiny_width(all_stars + 4 - MAX_STARS);
 }
 
 /* --- combinations -------------------------------------------------------- */
@@ -463,9 +463,10 @@ void panel_pause_choice(uint8_t choice) BANKED
 #if T_OVER_TIME + 24 > T_BLACK
 #error "the overview's title and time do not fit in the font's tiles"
 #endif
-#if GROUP_COUNT > 6
-#error "the overview has room for 6 groups"
+#if GROUP_COUNT > 7
+#error "the overview has room for 7 groups"
 #endif
+#define OVER_GAP     (GROUP_COUNT < 7)      /* a blank line under the total, with room for it */
 
 void panel_overview(uint16_t k, uint16_t seconds, uint16_t best, uint8_t record) BANKED
 {
@@ -506,9 +507,10 @@ void panel_overview(uint16_t k, uint16_t seconds, uint16_t best, uint8_t record)
  * stars; the puzzle's own on a light band) or, for NO_RUN, all of them. */
 static void count_line(uint8_t first, uint8_t y, uint8_t g, uint16_t solved, uint16_t count)
 {
-    uint8_t w, x1;
+    uint8_t w, x0, x1;
     char *p;
     canvas_begin(18, 1, C_WHITE);
+    x0 = 27 + canvas_tiny_width(all_stars + 4 - MAX_STARS) + 4;   /* the bar, after the stars */
     if (g == group) {
         canvas_fill(2, 0, (uint8_t)(OVER_W - 4), 8, C_LIGHT);
         canvas_tiny(3, 2, "[", C_DARK);
@@ -526,17 +528,17 @@ static void count_line(uint8_t first, uint8_t y, uint8_t g, uint16_t solved, uin
     w = canvas_tiny_width(text);
     x1 = OVER_W - 6 - w;
     canvas_tiny(x1, 2, text, C_BLACK);
-    w = x1 - 4 - 50;                        /* the bar, from dot 50 */
-    canvas_fill(50, 2, w, 5, C_BLACK);
-    canvas_fill(51, 3, w - 2, 3, C_WHITE);
-    canvas_fill(51, 3, (uint8_t)((uint16_t)(w - 2) * solved / count), 3, C_DARK);
+    w = x1 - 4 - x0;
+    canvas_fill(x0, 2, w, 5, C_BLACK);
+    canvas_fill(x0 + 1, 3, w - 2, 3, C_WHITE);
+    canvas_fill(x0 + 1, 3, (uint8_t)((uint16_t)(w - 2) * solved / count), 3, C_DARK);
     canvas_show_win(first, 1, y);
 }
 
 void panel_overview_counts(void) BANKED
 {
-    uint8_t g, y = 8, t = T_OVER_LINES;
-    count_line(t, y++, NO_RUN, best_solved(0, PUZZLE_COUNT), PUZZLE_COUNT);
+    uint8_t g, y = 8 + OVER_GAP, t = T_OVER_LINES;
+    count_line(t, 8, NO_RUN, best_solved(0, PUZZLE_COUNT), PUZZLE_COUNT);
     for (g = 0; g < GROUP_COUNT; g++) {
         t += 18;
         count_line(t, ++y, g, best_solved(group_first[g], group_count[g]), group_count[g]);

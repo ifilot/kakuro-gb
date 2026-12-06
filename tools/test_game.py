@@ -457,20 +457,59 @@ def splash_test(rom: str) -> None:
         game.stop()
 
 
+def title_walk(sizes: list[int], keys: list[str]) -> int:
+    """The title's cursor (menu.c) from the first group: a size a row, the
+    groups of a size along it. Left and right go along the row; up and down
+    to the next row with cards, at the same place or the row's last. Returns
+    the group it ends on."""
+    rows = {n: [g for g, m in enumerate(sizes) if m == n] for n in sorted(set(sizes))}
+    order = sorted(rows)
+    g, column = 0, 0
+    for key in keys:
+        row = rows[sizes[g]]
+        place = row.index(g)
+        if key == "left" and place:
+            g = row[place - 1]
+            column = place - 1
+        elif key == "right" and place + 1 < len(row):
+            g = row[place + 1]
+            column = place + 1
+        elif key in ("up", "down"):
+            i = order.index(sizes[g]) + (1 if key == "down" else -1)
+            if 0 <= i < len(order):
+                other = rows[order[i]]
+                g = other[min(column, len(other) - 1)]
+    return g
+
+
 def menu_test(rom: str) -> None:
-    """The title's cards, a size a row and a difficulty a column (6x6 across
-    its row), and the grid's rows of five, past the edge to the page after."""
+    """The title's cards against title_walk(), and the grid's rows of five,
+    past the edge to the page after."""
     text = (ROOT / "src/puzzles.c").read_text()
-    first, count = c_array(text, "group_first"), c_array(text, "group_count")
+    first, count, sizes = c_array(text, "group_first"), c_array(text, "group_count"), c_array(text, "group_n")
+    walks = [["down", "right", "down", "right", "right", "up", "up"],
+             ["left", "down", "right", "up", "down"],
+             ["right", "down", "down", "right", "right", "right", "up", "left", "down"],
+             ["down", "down", "down", "right", "right", "up", "right"]]
+    for keys in walks:
+        game = Game(rom)
+        game.boot()
+        for key in keys:
+            game.press(key, after=4)
+        game.to_screen("a")
+        want = title_walk(sizes, keys)
+        got = next(g for g in range(len(first)) if first[g] <= game.word("current") < first[g] + count[g])
+        check(got == want, f"menu: {' '.join(keys)} led to group {got + 1}, want {want + 1}")
+        game.stop()
     game = Game(rom)
     game.boot()
-    for key in ("left", "down", "right", "up", "down"):   # 6x6 is the whole row: down keeps the column
-        game.press(key, after=4)
-    game.to_screen("a")                          # 7x7 ***
+    game.presses("down", 1, after=4)
+    game.to_screen("a")                          # the second size's first group
+    g = title_walk(sizes, ["down"])
     game.presses("right", 4, after=4)
     game.press("down", after=4)
     game.to_screen("a")
-    want = first[2] + (9 if count[2] > 9 else 4)
+    want = first[g] + (9 if count[g] > 9 else 4)
     check(game.word("current") == want, f"menu: puzzle {game.word('current') + 1} opened, want {want + 1}")
     game.stop()
     game = Game(rom)
@@ -479,7 +518,13 @@ def menu_test(rom: str) -> None:
     game.presses("right", 4, after=4)
     game.press("right", after=40)                # past the row's end; a page takes frames to draw
     game.to_screen("a")
-    want = PER_PAGE if count[0] > PER_PAGE else 0
+    want, pages = 0, (count[0] + PER_PAGE - 1) // PER_PAGE   # menu.c's right key, five times
+    for _ in range(5):
+        c, page = want % PER_PAGE, want // PER_PAGE
+        if (c + 1) % 5 and want + 1 < count[0]:
+            want += 1
+        else:
+            want = min((page + 1 if page + 1 < pages else 0) * PER_PAGE + c - c % 5, count[0] - 1)
     check(game.word("current") == first[0] + want, f"menu: right past the edge opened puzzle {game.word('current') + 1}, want {want + 1}")
     game.stop()
 

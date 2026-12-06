@@ -4,6 +4,7 @@
 
 #define PUZZLE_COUNT 80
 #define GROUP_COUNT 5
+#define MAX_STARS 3            /* stars are shown out of this many */
 
 /* Groups of one size and difficulty: grid size (with the sum row and
  * column), stars, first puzzle, count. */

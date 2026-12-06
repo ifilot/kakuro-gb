@@ -137,18 +137,22 @@ uint8_t splash_screen(void) BANKED
 
 /* --- title ---------------------------------------------------------------- */
 
-/* The logo in the border, and under it the groups as cards: a size a row,
- * a difficulty a column (the fewer stars left), and a size with a single
- * group one card across the row. A card has the size as a board cell with
- * a given digit, the stars out of three, and a bar of the puzzles solved
- * (light grey once all are). The version at the bottom. */
-#define CARD_X     1                        /* map tiles; a card's canvas is 9 x 3, a wide one 18 x 3 */
+/* The logo in the border, and under it the groups: a size a row, with the
+ * size as a board cell with a given digit at its start, then a card for
+ * each difficulty (the fewer stars left). A card has the stars out of
+ * MAX_STARS and the puzzles solved, as a number and a bar (light grey once
+ * all are). The cards of a row share ROW_W tiles. The version at the
+ * bottom. */
+#define ROW_X      1                        /* map tiles: the size's cell, 3 x 3 */
+#define CARD_X     4                        /* the cards, 3 tiles high */
+#define ROW_W      15
 #define CARD_Y     6
 #define CARD_ROWS  3                        /* sizes 6 to 8 */
+#define ROW_CARDS  3                        /* at most */
 #define LINE_Y     16                       /* the bottom line; the border's bottom is row 17 */
 #define T_SUBTITLE M_FREE_TITLE             /* 10 tiles */
-#define T_CARDS    (T_SUBTITLE + 10)        /* 27 tiles a column of a row */
-#define T_LINE     (T_CARDS + 27 * 2 * CARD_ROWS)  /* 18 */
+#define T_CARDS    (T_SUBTITLE + 10)        /* a row: 9 for its cell, 3 * ROW_W for its cards */
+#define T_LINE     (T_CARDS + (9 + 3 * ROW_W) * CARD_ROWS)  /* 18 */
 #define NO_CARD    0xFF
 
 static uint8_t card_row(uint8_t g)
@@ -156,24 +160,45 @@ static uint8_t card_row(uint8_t g)
     return group_n[g] - 6;
 }
 
-/* The second group of its size: the right column. */
+/* Its place in the row, from 0. */
 static uint8_t card_col(uint8_t g)
 {
-    return g && group_n[g - 1] == group_n[g];
+    uint8_t c = 0;
+    while (c < g && group_n[g - c - 1] == group_n[g])
+        c++;
+    return c;
 }
 
-/* The only group of its size: across the row. */
-static uint8_t card_wide(uint8_t g)
+/* How many cards row r has. */
+static uint8_t row_cards(uint8_t r)
 {
-    return !card_col(g) && !(g + 1 < GROUP_COUNT && group_n[g + 1] == group_n[g]);
+    uint8_t g, count = 0;
+    for (g = 0; g < GROUP_COUNT; g++)
+        if (card_row(g) == r)
+            count++;
+    return count;
 }
 
-/* The group whose card covers row r, column c; NO_CARD for none. */
+/* Where a card starts in its row, in tiles from CARD_X, and how wide it is:
+ * the row's tiles shared out, the wider ones to the right. */
+static uint8_t card_x(uint8_t g)
+{
+    uint8_t count = row_cards(card_row(g)), c = card_col(g);
+    return c * (ROW_W / count) + (c > count - ROW_W % count ? c - (count - ROW_W % count) : 0);
+}
+
+static uint8_t card_w(uint8_t g)
+{
+    uint8_t count = row_cards(card_row(g));
+    return ROW_W / count + (card_col(g) >= count - ROW_W % count);
+}
+
+/* The group at row r, place c; NO_CARD for none. */
 static uint8_t card_at(uint8_t r, uint8_t c)
 {
     uint8_t g;
     for (g = 0; g < GROUP_COUNT; g++)
-        if (card_row(g) == r && (card_wide(g) || card_col(g) == c))
+        if (card_row(g) == r && card_col(g) == c)
             return g;
     return NO_CARD;
 }
@@ -190,56 +215,53 @@ static void card_begin(uint8_t w, uint8_t shade)
     canvas_fill(x1, 22, 1, 1, C_BLACK);
 }
 
-/* "14/20" at the card's right edge (dot x1), and the bar up to it. */
+/* "14/86" at the card's right edge (dot x1), and the bar under it. */
 static void card_bar(uint8_t x1, uint8_t solved, uint8_t count)
 {
-    uint8_t w;
     char *p = put_num(text, solved, 0);
     *p++ = '/';
     *put_num(p, count, 0) = 0;
-    w = x1 - canvas_tiny_width(text);
-    canvas_tiny(w, 16, text, C_BLACK);
-    w -= 25 + 3;
-    canvas_fill(25, 16, w, 5, C_BLACK);
-    canvas_fill(26, 17, w - 2, 3, C_WHITE);
-    canvas_fill(26, 17, (uint8_t)((uint16_t)(w - 2) * solved / count), 3, C_DARK);
+    canvas_tiny(x1 - canvas_tiny_width(text), 11, text, C_BLACK);
+    canvas_fill(4, 17, x1 - 4, 5, C_BLACK);
+    canvas_fill(5, 18, x1 - 6, 3, C_WHITE);
+    canvas_fill(5, 18, (uint8_t)((uint16_t)(x1 - 6) * solved / count), 3, C_DARK);
 }
 
-/* The difficulty out of three stars, the missing ones in shade off: all
- * three in it, then the first ones over them. */
-static const char three_stars[] = "^^^";
+/* The difficulty out of MAX_STARS stars, the missing ones in shade off:
+ * all in it, then the first ones over them. */
+static const char all_stars[] = "^^^^";
+
+/* Row r's size as a board cell with a given digit. */
+static void row_cell(uint8_t r)
+{
+    canvas_begin(3, 3, C_BLACK);
+    canvas_fill(4, 4, 16, 16, C_LIGHT);
+    text[0] = (char)('6' + r);
+    text[1] = 0;
+    canvas_text(9, 8, text, C_BLACK);
+    canvas_show(T_CARDS + (9 + 3 * ROW_W) * r, ROW_X, CARD_Y + 3 * r);
+}
 
 static void group_card(uint8_t g)
 {
     uint8_t count = group_count[g], solved = best_solved(group_first[g], count);
-    uint8_t done = solved == count, w = card_wide(g) ? 18 : 9;
+    uint8_t done = solved == count, w = card_w(g), x = card_x(g), r = card_row(g);
     card_begin(w, done ? C_LIGHT : C_WHITE);
-    canvas_fill(3, 3, 18, 18, C_BLACK);     /* the cell, with the board's lines */
-    canvas_fill(4, 4, 16, 16, C_LIGHT);
-    text[0] = (char)('0' + group_n[g]);
-    text[1] = 0;
-    canvas_text(9, 8, text, C_BLACK);
-    text[0] = 'X';
-    text[1] = (char)('0' + group_n[g]);
-    text[2] = 0;
-    canvas_text(25, 4, text, C_BLACK);
-    canvas_text(45, 4, three_stars, done ? C_WHITE : C_LIGHT);
-    canvas_text(45, 4, three_stars + 3 - group_stars[g], C_DARK);
+    canvas_text(4, 3, all_stars + 4 - MAX_STARS, done ? C_WHITE : C_LIGHT);
+    canvas_text(4, 3, all_stars + 4 - group_stars[g], C_DARK);
     card_bar(w * 8 - 5, solved, count);
-    canvas_show(T_CARDS + 54 * card_row(g) + 27 * card_col(g),
-                CARD_X + 9 * card_col(g), CARD_Y + 3 * card_row(g));
+    canvas_show(T_CARDS + (9 + 3 * ROW_W) * r + 9 + 3 * x, CARD_X + x, CARD_Y + 3 * r);
 }
 
 static void title_cursor(uint8_t g)
 {
-    brackets((CARD_X + 9 * card_col(g)) * 8 + 1, (CARD_Y + 3 * card_row(g)) * 8 + 1,
-             card_wide(g) ? 142 : 70, 22);
+    brackets((CARD_X + card_x(g)) * 8 + 1, (CARD_Y + 3 * card_row(g)) * 8 + 1, card_w(g) * 8 - 2, 22);
 }
 
 uint8_t title_screen(void) BANKED
 {
     uint8_t g, k, r, choice = puzzle_group(current);
-    uint8_t column = card_col(choice);      /* kept on a wide card, for up and down */
+    uint8_t column = card_col(choice);      /* kept on a shorter row, for up and down */
     char *p;
 
     menu_begin();
@@ -250,6 +272,9 @@ uint8_t title_screen(void) BANKED
     canvas_tiny(0, 2, "THE NUMBER CROSSWORD", C_LIGHT);
     canvas_show(T_SUBTITLE, 5, LOGO_H - 1);
     attr_bkg(5, LOGO_H - 1, 10, 1, CPAL_PAPER);
+    for (r = 0; r < CARD_ROWS; r++)
+        if (row_cards(r))
+            row_cell(r);
     for (g = 0; g < GROUP_COUNT; g++)
         group_card(g);
     canvas_begin(18, 1, C_BLACK);
@@ -266,19 +291,26 @@ uint8_t title_screen(void) BANKED
         if (repeated & (J_UP | J_DOWN | J_LEFT | J_RIGHT)) {
             r = card_row(choice);
             k = NO_CARD;
-            if (repeated & (J_LEFT | J_RIGHT)) {
-                if (!card_wide(choice))
-                    k = card_at(r, column ^ 1);
-            } else if (repeated & J_UP) {
-                if (r)
-                    k = card_at(r - 1, column);
-            } else if (r + 1 < CARD_ROWS)
-                k = card_at(r + 1, column);
+            if (repeated & J_LEFT) {
+                if (card_col(choice))
+                    k = choice - 1;
+            } else if (repeated & J_RIGHT) {
+                k = card_at(r, card_col(choice) + 1);
+            } else {                        /* the same place, or the row's last */
+                if (repeated & J_UP) {
+                    while (r && !row_cards(--r))
+                        ;
+                } else
+                    while (r + 1 < CARD_ROWS && !row_cards(++r))
+                        ;
+                if (r != card_row(choice) && row_cards(r))
+                    k = card_at(r, column < row_cards(r) ? column : row_cards(r) - 1);
+            }
             if (k == NO_CARD) {
                 sfx(SFX_BUMP);
                 continue;
             }
-            if (!card_wide(k))
+            if (repeated & (J_LEFT | J_RIGHT))
                 column = card_col(k);
             choice = k;
             title_cursor(choice);
@@ -398,8 +430,8 @@ uint8_t grid_screen(void) BANKED
     canvas_begin(20, 2, C_BLACK);
     *put_size(text, group_n[g]) = 0;
     k = canvas_text(4, 4, text, C_WHITE);
-    canvas_tiny(k + 2, 5, three_stars, C_DARK);
-    canvas_tiny(k + 2, 5, three_stars + 3 - group_stars[g], C_LIGHT);
+    canvas_tiny(k + 2, 5, all_stars + 4 - MAX_STARS, C_DARK);
+    canvas_tiny(k + 2, 5, all_stars + 4 - group_stars[g], C_LIGHT);
     *put_solved(text, best_solved(first, count), count) = 0;
     canvas_tiny(157 - canvas_tiny_width(text), 5, text, C_LIGHT);
     canvas_show(T_GHEAD, 0, 0);
