@@ -10,8 +10,8 @@ and the project uses [semantic versioning](https://semver.org/):
 * **MINOR**: new puzzles, features or visible changes.
 * **PATCH**: fixes.
 
-The version is `VERSION` in `src/version.h`, shown on the title screen and
-the website. A release is a tag `vX.Y.Z` on `master`, whose CI publishes the
+The version is `VERSION` in `src/version.h`, shown at the bottom of the
+title screen, on the about screen and on the website. A release is a tag `vX.Y.Z` on `master`, whose CI publishes the
 ROM with this version's section as notes.
 
 ## [2.0.0] - unreleased
@@ -37,6 +37,10 @@ ROM-only cartridge that 1.x ran on.
   The menus open at it after switching on.
 - `tools/savefile.py` decodes the save area from a cartridge dump
   (`cartflash read`).
+- Below the groups, the title scrolls down to STATISTICS and ABOUT.
+  Statistics shows the puzzles solved, the fastest, average and total of
+  their best times, and each group's progress; about has the credits, the
+  source code's address and the license.
 
 ### Changed
 

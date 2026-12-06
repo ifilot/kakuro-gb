@@ -34,6 +34,11 @@ Boy Color.
   <img src="docs/color_keypad.png" alt="On a Game Boy Color: a puzzle in progress" width="24%">
   <img src="docs/color_grid.png" alt="On a Game Boy Color: choosing a puzzle" width="24%">
 </p>
+<p align="center">
+  <img src="docs/title_more.png" alt="The title scrolled down: statistics and about" width="24%">
+  <img src="docs/stats.png" alt="Statistics: the puzzles solved and their times" width="24%">
+  <img src="docs/about.png" alt="About: credits and license" width="24%">
+</p>
 
 ## Play
 
@@ -69,6 +74,11 @@ digits the cell can still take.
 On the title screen choose a size (a row) and a difficulty (a card along
 it), then a puzzle; solved ones get a check mark. A group shows 20 puzzles
 a page: move past the left or right edge for the page before or after.
+
+Below the groups the title scrolls down to two more choices. STATISTICS
+shows the puzzles solved, the fastest, average and total of their best
+times, and how far each group is. ABOUT has the credits, where the source
+code is and the license. B goes back from either.
 
 A puzzle left unsolved is kept from its first digit: QUIT TO MENU leaves
 it, the grid marks it with a dot (STARTED), and opened again it has its

@@ -7,6 +7,7 @@ the ones the README shows -> docs/*.png.
 """
 from __future__ import annotations
 
+import random
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = "--docs" in sys.argv
 OUT = ROOT / ("docs" if DOCS else "build/screens")
 DOC_SHOTS = {"start", "title", "grid", "playing", "keypad", "combinations", "pause", "kept", "wave", "solved",
-             "color_keypad", "color_grid"}
+             "color_keypad", "color_grid", "title_more", "stats", "about"}
 PALETTE = GREEN if DOCS else SHADES
 SCALE = 3
 shots: list[Path] = []
@@ -91,6 +92,27 @@ def main() -> int:
     save(game, "wave")
     game.wait(90)                           # the counts come after the wave
     save(game, "solved")
+    game.stop()
+
+    # Below the title's groups: statistics and about. The best times are
+    # made up for the picture, set in work RAM before the title is drawn.
+    game = Game(rom, palette=PALETTE)
+    game.settle()
+    rng = random.Random(26)
+    for k in list(range(0, 40)) + rng.sample(range(86, 602), 50):
+        seconds = rng.randint(60, 300 if k < 86 else 1200)
+        game.poke("best_times", 2 * k, seconds & 0xFF)
+        game.poke("best_times", 2 * k + 1, seconds >> 8)
+    game.to_screen("start")
+    game.presses("down", 3)
+    game.wait(10)                           # the page scrolls up to the items
+    save(game, "title_more")
+    game.to_screen("a")
+    save(game, "stats")
+    game.to_screen("b")
+    game.press("down")
+    game.to_screen("a")
+    save(game, "about")
     game.stop()
 
     game = Game(rom, cgb=True)              # on a Game Boy Color: an 8x8 puzzle

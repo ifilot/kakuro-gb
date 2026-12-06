@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* menu.c -- the screens around the game: the start screen, the title with
- * the groups to choose from, and the puzzles of a group.
+ * the groups to choose from (and, scrolled down, statistics and about), the
+ * puzzles of a group, the statistics and the about screen.
  *
  * They look like the board: black, with white cells and sums. Cells and
  * texts are drawn on canvases (canvas.c), each in tiles of its own, once
@@ -9,6 +10,7 @@
 #pragma bank 3                              /* BANK_MENU: with its graphics, banks.h */
 #include <gb/gb.h>
 #include <gbdk/zx0decompress.h>
+#include <string.h>
 #include "menu.h"
 #include "main.h"
 #include "canvas.h"
@@ -22,23 +24,26 @@
 #include "video.h"
 
 #define PREVIEW_REST 8                      /* frames before the puzzle's details are drawn */
+#define SCROLL_STEP  4                      /* dots a frame */
 
 static char text[24];
 static uint8_t br_x, br_y, br_w, br_h, br_on, pulse;
+static uint8_t scroll, scroll_to;           /* the background's, in dots down */
 
 static void brackets_place(void)
 {
     uint8_t p = (pulse & 0x20) ? 1 : 0;
     if (!br_on)
         return;
-    uint8_t x0 = br_x + 8 + p, x1 = br_x + br_w - p, y0 = br_y + 16 + p, y1 = br_y + br_h + 8 - p;
+    uint8_t x0 = br_x + 8 + p, x1 = br_x + br_w - p;
+    uint8_t y0 = br_y + 16 + p - scroll, y1 = br_y + br_h + 8 - p - scroll;
     move_sprite(0, x0, y0);
     move_sprite(1, x1, y0);
     move_sprite(2, x0, y1);
     move_sprite(3, x1, y1);
 }
 
-/* The cursor around w x h dots from screen dot (x, y). */
+/* The cursor around w x h dots from map dot (x, y). */
 static void brackets(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
 {
     br_x = x;
@@ -57,6 +62,7 @@ static void menu_begin(void)
     vram_tiles(0, MENU_TILE_COUNT, menu_tiles);
     fill_bkg_rect(0, 0, 32, 32, M_BLACK);
     attr_bkg(0, 0, 32, 32, CPAL_PAPER);
+    scroll = scroll_to = 0;
     move_bkg(0, 0);
     move_win(7, 144);
     for (k = 0; k < 40; k++)
@@ -79,8 +85,31 @@ static void menu_frame(void)
 {
     frame();
     input_update();
+    if (scroll != scroll_to) {
+        if (scroll < scroll_to)
+            scroll += SCROLL_STEP;
+        else
+            scroll -= SCROLL_STEP;
+        move_bkg(0, scroll);
+        brackets_place();
+    }
     if (!(++pulse & 0x1F))
         brackets_place();
+}
+
+/* The border with the logo, and a line under the logo in its last row. */
+#define T_SUBTITLE M_FREE_TITLE             /* 10 tiles */
+#define T_PAGE     (T_SUBTITLE + 10)        /* the rest of the page's tiles from here */
+
+static void logo_frame(const char *subtitle)
+{
+    vram_tiles(M_LOGO, FRAME_TILE_COUNT, frame_tiles);
+    set_bkg_tiles(0, 0, 20, 18, frame_map);
+    attr_bkg(0, 0, LOGO_W, LOGO_H, CPAL_CLUE);
+    canvas_begin(10, 1, C_BLACK);
+    canvas_tiny((80 + 1 - canvas_tiny_width(subtitle)) / 2, 2, subtitle, C_LIGHT);
+    canvas_show(T_SUBTITLE, 5, LOGO_H - 1);
+    attr_bkg(5, LOGO_H - 1, 10, 1, CPAL_PAPER);
 }
 
 /* "33 OF 80 SOLVED" for count of total */
@@ -141,19 +170,34 @@ uint8_t splash_screen(void) BANKED
  * size as a board cell with a given digit at its start, then a card for
  * each difficulty (the fewer stars left). A card has the stars out of
  * MAX_STARS and the puzzles solved, as a number and a bar (light grey once
- * all are). The cards of a row share ROW_W tiles. The version at the
- * bottom. */
+ * all are). The cards of a row share ROW_W tiles.
+ *
+ * Below the cards the page goes on past the screen's bottom, PAGE_DOWN
+ * dots: STATISTICS and ABOUT, then the version and the number of puzzles.
+ * On those the page scrolls up. */
 #define ROW_X      1                        /* map tiles: the size's cell, 3 x 3 */
 #define CARD_X     4                        /* the cards, 3 tiles high */
 #define ROW_W      15
 #define CARD_Y     6
 #define CARD_ROWS  3                        /* sizes 6 to 8 */
 #define ROW_CARDS  3                        /* at most */
-#define LINE_Y     16                       /* the bottom line; the border's bottom is row 17 */
-#define T_SUBTITLE M_FREE_TITLE             /* 10 tiles */
-#define T_CARDS    (T_SUBTITLE + 10)        /* a row: 9 for its cell, 3 * ROW_W for its cards */
-#define T_LINE     (T_CARDS + (9 + 3 * ROW_W) * CARD_ROWS)  /* 18 */
+#define ITEM_Y     16                       /* STATISTICS; ABOUT two rows down */
+#define LINE_Y     20                       /* the bottom line; the border's bottom is row 21 */
+#define PAGE_DOWN  32
+#define T_CARDS    T_PAGE                   /* a row: 9 for its cell, 3 * ROW_W for its cards */
+#define T_ITEMS    (T_CARDS + (9 + 3 * ROW_W) * CARD_ROWS)  /* 16 */
+#define T_LINE     (T_ITEMS + 16)           /* 10 */
 #define NO_CARD    0xFF
+
+enum { ITEM_GROUPS, ITEM_STATS, ITEM_ABOUT };
+
+/* Where the cursor is: on the cards, or on an item. Not static, for the
+ * tests; the title opens on it again, back from an item's screen. */
+uint8_t title_item;
+
+/* An item's text: where it is drawn across the screen (its dots start one
+ * further), and its width */
+static const uint8_t item_x[] = { 41, 61 }, item_w[] = { 77, 37 };
 
 static uint8_t card_row(uint8_t g)
 {
@@ -253,42 +297,79 @@ static void group_card(uint8_t g)
     canvas_show(T_CARDS + (9 + 3 * ROW_W) * r + 9 + 3 * x, CARD_X + x, CARD_Y + 3 * r);
 }
 
+/* The rows under the cards: the border's sides, then its bottom. */
+static void title_page(void)
+{
+    uint8_t y;
+    for (y = 16; y < LINE_Y; y++)
+        set_bkg_tiles(0, y, 20, 1, frame_map + 15 * 20);
+    set_bkg_tiles(0, LINE_Y, 20, 2, frame_map + 16 * 20);
+    canvas_begin(10, 1, C_BLACK);
+    canvas_text(item_x[0] - 40, 0, "STATISTICS", C_WHITE);
+    canvas_show(T_ITEMS, 5, ITEM_Y);
+    canvas_begin(6, 1, C_BLACK);
+    canvas_text(item_x[1] - 56, 0, "ABOUT", C_WHITE);
+    canvas_show(T_ITEMS + 10, 7, ITEM_Y + 2);
+    canvas_begin(4, 1, C_BLACK);
+    canvas_tiny(2, 2, "V" VERSION, C_DARK);
+    canvas_show(T_LINE, 1, LINE_Y);
+    canvas_begin(6, 1, C_BLACK);
+    *put_str(put_num(text, PUZZLE_COUNT, 0), " PUZZLES") = 0;
+    canvas_tiny(46 - canvas_tiny_width(text), 2, text, C_DARK);
+    canvas_show(T_LINE + 4, 13, LINE_Y);
+}
+
+/* The cursor on group g, or on title_item; the page scrolled to it */
 static void title_cursor(uint8_t g)
 {
-    brackets((CARD_X + card_x(g)) * 8 + 1, (CARD_Y + 3 * card_row(g)) * 8 + 1, card_w(g) * 8 - 2, 22);
+    uint8_t i = title_item - 1;
+    if (title_item)
+        brackets(item_x[i] - 3, (ITEM_Y + 2 * i) * 8 - 4, item_w[i] + 9, 15);   /* 3 dots clear */
+    else
+        brackets((CARD_X + card_x(g)) * 8 + 1, (CARD_Y + 3 * card_row(g)) * 8 + 1, card_w(g) * 8 - 2, 22);
+    scroll_to = title_item ? PAGE_DOWN : 0;
 }
 
 uint8_t title_screen(void) BANKED
 {
     uint8_t g, k, r, choice = puzzle_group(current);
     uint8_t column = card_col(choice);      /* kept on a shorter row, for up and down */
-    char *p;
 
     menu_begin();
-    vram_tiles(M_LOGO, FRAME_TILE_COUNT, frame_tiles);
-    set_bkg_tiles(0, 0, 20, 18, frame_map);
-    attr_bkg(0, 0, LOGO_W, LOGO_H, CPAL_CLUE);
-    canvas_begin(10, 1, C_BLACK);           /* under the logo, in its last row */
-    canvas_tiny(0, 2, "THE NUMBER CROSSWORD", C_LIGHT);
-    canvas_show(T_SUBTITLE, 5, LOGO_H - 1);
-    attr_bkg(5, LOGO_H - 1, 10, 1, CPAL_PAPER);
+    logo_frame("THE NUMBER CROSSWORD");
     for (r = 0; r < CARD_ROWS; r++)
         if (row_cards(r))
             row_cell(r);
     for (g = 0; g < GROUP_COUNT; g++)
         group_card(g);
-    canvas_begin(18, 1, C_BLACK);
-    canvas_tiny(2, 2, "V" VERSION, C_DARK);
-    p = put_num(text, PUZZLE_COUNT, 0);
-    *put_str(p, " PUZZLES") = 0;
-    canvas_tiny(142 - canvas_tiny_width(text), 2, text, C_DARK);
-    canvas_show((uint8_t)T_LINE, 1, LINE_Y);
+    title_page();
     title_cursor(choice);
+    scroll = scroll_to;
+    move_bkg(0, scroll);
+    brackets_place();
     menu_end();
 
     for (;;) {
         menu_frame();
-        if (repeated & (J_UP | J_DOWN | J_LEFT | J_RIGHT)) {
+        if (title_item && (repeated & (J_UP | J_DOWN | J_LEFT | J_RIGHT))) {
+            k = title_item;
+            if (repeated & J_DOWN) {
+                if (k < ITEM_ABOUT)
+                    k++;
+            } else if (repeated & J_UP)
+                k--;
+            if (k == title_item) {
+                sfx(SFX_BUMP);
+                continue;
+            }
+            title_item = k;
+            if (!k) {                       /* up to the last row, at the same place */
+                r = card_row(GROUP_COUNT - 1);
+                choice = card_at(r, column < row_cards(r) ? column : row_cards(r) - 1);
+            }
+            title_cursor(choice);
+            sfx(SFX_MOVE);
+        } else if (repeated & (J_UP | J_DOWN | J_LEFT | J_RIGHT)) {
             r = card_row(choice);
             k = NO_CARD;
             if (repeated & J_LEFT) {
@@ -305,6 +386,12 @@ uint8_t title_screen(void) BANKED
                         ;
                 if (r != card_row(choice) && row_cards(r))
                     k = card_at(r, column < row_cards(r) ? column : row_cards(r) - 1);
+                else if (repeated & J_DOWN) {   /* below the last row */
+                    title_item = ITEM_STATS;
+                    title_cursor(choice);
+                    sfx(SFX_MOVE);
+                    continue;
+                }
             }
             if (k == NO_CARD) {
                 sfx(SFX_BUMP);
@@ -317,6 +404,8 @@ uint8_t title_screen(void) BANKED
             sfx(SFX_MOVE);
         } else if (pressed & (J_A | J_START)) {
             sfx(SFX_SELECT);
+            if (title_item)
+                return title_item == ITEM_STATS ? SCREEN_STATS : SCREEN_ABOUT;
             if (puzzle_group(current) != choice)
                 current = group_first[choice];
             return SCREEN_GRID;
@@ -493,4 +582,143 @@ uint8_t grid_screen(void) BANKED
             return SCREEN_TITLE;
         }
     }
+}
+
+/* --- statistics and about ------------------------------------------------- */
+
+/* Both have the title's logo, with their name under it, and rows of text
+ * across the border's inside (columns 1-18), each a canvas of its own from
+ * T_PAGE on; B goes back to the title, at the item. */
+#define LINE_W   18
+#define KEYS_Y   16
+
+static uint8_t next_tile;
+
+static void line_begin(void)
+{
+    canvas_begin(LINE_W, 1, C_BLACK);
+}
+
+static void line_show(uint8_t y)
+{
+    canvas_show(next_tile, 1, y);
+    next_tile += LINE_W;
+}
+
+/* A row with s centred: in the 3x5 font, or the 5x7 one. */
+static void centred(uint8_t y, const char *s, uint8_t tiny, uint8_t shade)
+{
+    line_begin();
+    if (tiny)
+        canvas_tiny((LINE_W * 8 + 1 - canvas_tiny_width(s)) / 2, 1, s, shade);
+    else
+        canvas_text((LINE_W * 8 + 3 - 8 * (uint8_t)strlen(s)) / 2, 0, s, shade);
+    line_show(y);
+}
+
+/* The keys in the bottom row, and `right` at its end. */
+static void keys_line(const char *right)
+{
+    line_begin();
+    canvas_tiny(2, 2, "B: BACK", C_LIGHT);
+    if (right)
+        canvas_tiny(LINE_W * 8 - 2 - canvas_tiny_width(right), 2, right, C_DARK);
+    line_show(KEYS_Y);
+}
+
+static uint8_t wait_back(void)
+{
+    menu_end();
+    do
+        menu_frame();
+    while (!(pressed & J_B));
+    sfx(SFX_ERASE);
+    return SCREEN_TITLE;
+}
+
+/* h:mm:ss, for any number of hours */
+static char *put_hours(char *p, uint32_t seconds)
+{
+    uint16_t tens = (uint16_t)(seconds / 36000);
+    if (tens)
+        p = put_num(p, tens, 0);
+    return put_time(p, (uint16_t)(seconds - (uint32_t)tens * 36000));
+}
+
+/* The puzzles solved and the time they took (their best times): in all,
+ * on average and the fastest. Under that a row a group, as on its card. */
+#define STATS_Y  6
+#define GROUPS_Y 9                          /* to row 15: at most 7 groups */
+
+uint8_t stats_screen(void) BANKED
+{
+    uint32_t total = 0;
+    uint16_t k, t, solved = 0, fastest = 0;
+    uint8_t g, count, done;
+    char *p;
+
+    menu_begin();
+    logo_frame("STATISTICS");
+    next_tile = T_PAGE;
+    for (k = 0; k < PUZZLE_COUNT; k++)
+        if ((t = best_time(k))) {
+            total += t;
+            solved++;
+            if (!fastest || t < fastest)
+                fastest = t;
+        }
+
+    line_begin();
+    canvas_tiny(4, 1, "SOLVED", C_LIGHT);
+    p = put_num(text, solved, 0);
+    *p++ = '/';
+    *put_num(p, PUZZLE_COUNT, 0) = 0;
+    canvas_tiny(40, 1, text, C_WHITE);
+    canvas_tiny(76, 1, "FASTEST", C_LIGHT);
+    *put_best(text, fastest) = 0;
+    canvas_tiny(108, 1, text, C_WHITE);
+    line_show(STATS_Y);
+    line_begin();
+    canvas_tiny(4, 1, "AVERAGE", C_LIGHT);
+    *put_best(text, solved ? (uint16_t)(total / solved) : 0) = 0;
+    canvas_tiny(40, 1, text, C_WHITE);
+    canvas_tiny(76, 1, "TOTAL", C_LIGHT);
+    *(solved ? put_hours(text, total) : put_best(text, 0)) = 0;
+    canvas_tiny(108, 1, text, C_WHITE);
+    line_show(STATS_Y + 1);
+
+    for (g = 0; g < GROUP_COUNT; g++) {
+        count = group_count[g];
+        done = best_solved(group_first[g], count);
+        line_begin();
+        *put_size(text, group_n[g]) = 0;
+        canvas_tiny(4, 1, text, C_WHITE);
+        canvas_tiny(20, 1, all_stars + 4 - MAX_STARS, C_DARK);
+        canvas_tiny(20, 1, all_stars + 4 - group_stars[g], C_LIGHT);
+        p = put_num(text, done, 0);
+        *p++ = '/';
+        *put_num(p, count, 0) = 0;
+        canvas_tiny(88 - canvas_tiny_width(text), 1, text, C_WHITE);
+        canvas_fill(92, 2, 48, 3, C_DARK);
+        canvas_fill(92, 2, (uint8_t)((uint16_t)48 * done / count), 3, done == count ? C_LIGHT : C_WHITE);
+        line_show(GROUPS_Y + g);
+    }
+    keys_line(0);
+    return wait_back();
+}
+
+uint8_t about_screen(void) BANKED
+{
+    menu_begin();
+    logo_frame("ABOUT");
+    next_tile = T_PAGE;
+    centred(6, "MADE BY", 1, C_LIGHT);
+    centred(7, "IVO FILOT", 0, C_WHITE);
+    centred(9, "SOURCE CODE", 1, C_LIGHT);
+    centred(10, "GITHUB.COM/IFILOT/KAKURO-GB", 1, C_WHITE);
+    centred(12, "LICENSE", 1, C_LIGHT);
+    centred(13, "GNU GENERAL PUBLIC LICENSE V3", 1, C_WHITE);
+    centred(14, "FREE TO PLAY, SHARE AND CHANGE", 1, C_WHITE);
+    keys_line("V" VERSION);
+    return wait_back();
 }

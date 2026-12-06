@@ -3,7 +3,8 @@
 
 0. The start screen: exact four-colour artwork, centered blinking prompt,
    music from the fade-in and START to the title, on DMG and Color. The
-   title's cards and the grid's cursor, to the page after past its edge.
+   title's cards and the grid's cursor, to the page after past its edge;
+   below the cards STATISTICS and ABOUT, their screens and back.
 1. Every puzzle, in order: the puzzle in memory (cells, givens, sums, runs)
    against src/puzzle_data.c and against the .puz files themselves, the board
    on screen tile by tile, and then the puzzle solved with the D-pad and the
@@ -48,6 +49,9 @@ PUZZLE_COUNT = int(re.search(r"#define PUZZLE_COUNT (\d+)", (ROOT / "src/puzzles
 PANEL_CLOSED = 136
 KEPT_NONE = 0xFFFF
 PER_PAGE = 20                                    # menu.c: the grid's cells a page
+PAGE_DOWN = int(re.search(r"#define PAGE_DOWN\s+(\d+)", (ROOT / "src/menu.c").read_text()).group(1))
+SCREENS = [n.strip() for n in re.search(r"enum \{ (SCREEN_[^}]*)\}", (ROOT / "src/main.h").read_text()).group(1).split(",")]
+SCREEN_TITLE, SCREEN_STATS, SCREEN_ABOUT = (SCREENS.index(n) for n in ("SCREEN_TITLE", "SCREEN_STATS", "SCREEN_ABOUT"))
 failures: list[str] = []
 
 
@@ -463,15 +467,26 @@ def splash_test(rom: str) -> None:
         game.stop()
 
 
-def title_walk(sizes: list[int], keys: list[str]) -> int:
+def title_walk(sizes: list[int], keys: list[str]) -> tuple[int, int]:
     """The title's cursor (menu.c) from the first group: a size a row, the
     groups of a size along it. Left and right go along the row; up and down
-    to the next row with cards, at the same place or the row's last. Returns
-    the group it ends on."""
+    to the next row with cards, at the same place or the row's last. Below
+    the last row the items, STATISTICS (1) then ABOUT (2); up from them the
+    last row, at the same place. Returns the group and the item it ends on
+    (0 on the cards)."""
     rows = {n: [g for g, m in enumerate(sizes) if m == n] for n in sorted(set(sizes))}
     order = sorted(rows)
-    g, column = 0, 0
+    g, column, item = 0, 0, 0
     for key in keys:
+        if item:
+            if key == "down":
+                item = min(item + 1, 2)
+            elif key == "up":
+                item -= 1
+                if not item:
+                    last = rows[order[-1]]
+                    g = last[min(column, len(last) - 1)]
+            continue
         row = rows[sizes[g]]
         place = row.index(g)
         if key == "left" and place:
@@ -485,25 +500,29 @@ def title_walk(sizes: list[int], keys: list[str]) -> int:
             if 0 <= i < len(order):
                 other = rows[order[i]]
                 g = other[min(column, len(other) - 1)]
-    return g
+            elif key == "down":
+                item = 1
+    return g, item
 
 
 def menu_test(rom: str) -> None:
-    """The title's cards against title_walk(), and the grid's rows of five,
-    past the edge to the page after."""
+    """The title's cards against title_walk(), its items and their screens,
+    and the grid's rows of five, past the edge to the page after."""
     text = (ROOT / "src/puzzles.c").read_text()
     first, count, sizes = c_array(text, "group_first"), c_array(text, "group_count"), c_array(text, "group_n")
     walks = [["down", "right", "down", "right", "right", "up", "up"],
              ["left", "down", "right", "up", "down"],
              ["right", "down", "down", "right", "right", "right", "up", "left", "down"],
-             ["down", "down", "down", "right", "right", "up", "right"]]
+             ["down", "down", "down", "right", "right", "up", "right"],
+             ["right", "right", "down", "down", "down", "down", "down", "up", "up", "left"]]
     for keys in walks:
         game = Game(rom)
         game.boot()
         for key in keys:
             game.press(key, after=4)
         game.to_screen("a")
-        want = title_walk(sizes, keys)
+        want, item = title_walk(sizes, keys)
+        check(item == 0, f"menu: walk {' '.join(keys)} ends on an item")
         got = next(g for g in range(len(first)) if first[g] <= game.word("current") < first[g] + count[g])
         check(got == want, f"menu: {' '.join(keys)} led to group {got + 1}, want {want + 1}")
         game.stop()
@@ -511,13 +530,14 @@ def menu_test(rom: str) -> None:
     game.boot()
     game.presses("down", 1, after=4)
     game.to_screen("a")                          # the second size's first group
-    g = title_walk(sizes, ["down"])
+    g = title_walk(sizes, ["down"])[0]
     game.presses("right", 4, after=4)
     game.press("down", after=4)
     game.to_screen("a")
     want = first[g] + (9 if count[g] > 9 else 4)
     check(game.word("current") == want, f"menu: puzzle {game.word('current') + 1} opened, want {want + 1}")
     game.stop()
+    items_test(rom, sizes, first, count)
     game = Game(rom)
     game.boot()
     game.to_screen("a")                          # 6x6 **
@@ -532,6 +552,37 @@ def menu_test(rom: str) -> None:
         else:
             want = min((page + 1 if page + 1 < pages else 0) * PER_PAGE + c - c % 5, count[0] - 1)
     check(game.word("current") == first[0] + want, f"menu: right past the edge opened puzzle {game.word('current') + 1}, want {want + 1}")
+    game.stop()
+
+
+def items_test(rom: str, sizes: list[int], first: list[int], count: list[int]) -> None:
+    """Below the cards (menu.c): STATISTICS and ABOUT, the page scrolled up
+    PAGE_DOWN dots while on them; each opens its screen, and B goes back to
+    the title on the same item, still scrolled."""
+    game = Game(rom)
+    game.boot()
+    check(game.reg(0xFF42) == 0, "items: the title opened scrolled")
+    for item, screen, name, downs in ((1, SCREEN_STATS, "statistics", 3), (2, SCREEN_ABOUT, "about", 1)):
+        game.presses("down", downs, after=4)
+        game.wait(10)                            # the scroll: 4 dots a frame
+        check(game.byte("title_item") == item, f"items: {name} not chosen ({game.byte('title_item')})")
+        check(game.reg(0xFF42) == PAGE_DOWN, f"items: on {name} the page is at {game.reg(0xFF42)}, want {PAGE_DOWN}")
+        game.to_screen("a")
+        check(game.byte("screen") == screen, f"items: A on {name} led to screen {game.byte('screen')}")
+        check(game.reg(0xFF42) == 0, f"items: the {name} screen is scrolled")
+        game.to_screen("b")
+        check(game.byte("screen") == SCREEN_TITLE and game.byte("title_item") == item,
+              f"items: B from {name} led to screen {game.byte('screen')}, item {game.byte('title_item')}")
+        check(game.reg(0xFF42) == PAGE_DOWN, f"items: back from {name} the page is at {game.reg(0xFF42)}")
+    game.press("down", after=4)
+    check(game.byte("title_item") == 2, "items: down past ABOUT moved")
+    game.presses("up", 2, after=4)
+    game.wait(10)
+    check(game.byte("title_item") == 0 and game.reg(0xFF42) == 0 and on_title(game),
+          "items: up from STATISTICS did not lead back to the cards, scrolled back")
+    game.to_screen("a")
+    g = title_walk(sizes, ["down"] * 5 + ["up"] * 2)[0]
+    check(first[g] <= game.word("current") < first[g] + count[g], f"items: back on the cards, A opened puzzle {game.word('current') + 1}, want group {g + 1}")
     game.stop()
 
 

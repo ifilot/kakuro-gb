@@ -12,11 +12,10 @@
 #include "video.h"
 
 uint16_t current;
+uint8_t screen = SCREEN_SPLASH;
 
 void main(void)
 {
-    uint8_t screen = SCREEN_SPLASH;
-
     DISPLAY_OFF;
     video_init();
     BGP_REG = PAL_NORMAL;
@@ -35,6 +34,8 @@ void main(void)
         case SCREEN_SPLASH: screen = splash_screen(); break;
         case SCREEN_TITLE:  screen = title_screen(); break;
         case SCREEN_GRID:   screen = grid_screen(); break;
+        case SCREEN_STATS:  screen = stats_screen(); break;
+        case SCREEN_ABOUT:  screen = about_screen(); break;
         default:            screen = game_play(); break;
         }
     }
