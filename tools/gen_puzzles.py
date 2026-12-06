@@ -44,7 +44,7 @@ OUTPUT = ROOT / "src/puzzles.h"
 LIMIT = 400                       # solutions enumerated per round of adding givens
 MAX_N = 8                         # the largest grid, with the sums (MAX_N in src/puzzle.h)
 PUZZLE_BYTES, GIVEN_MASK, PER_BANK = 32, 25, 512   # a record, its mask's offset; records a bank
-GROUPS = [(6, 2), (7, 2), (7, 3), (8, 2), (8, 3)]   # (size, stars), sorted
+GROUPS = [(6, 1), (6, 2), (7, 2), (7, 3), (8, 2), (8, 3), (8, 4)]   # (size, stars), sorted
 
 # combos[(k, s)]: bit masks (bit d = digit d) of k distinct digits 1-9 summing to s
 COMBOS: dict[tuple[int, int], list[int]] = {}

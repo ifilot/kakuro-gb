@@ -2,9 +2,9 @@
 #ifndef PUZZLES_H
 #define PUZZLES_H
 
-#define PUZZLE_COUNT 80
-#define GROUP_COUNT 5
-#define MAX_STARS 3            /* stars are shown out of this many */
+#define PUZZLE_COUNT 602
+#define GROUP_COUNT 7
+#define MAX_STARS 4            /* stars are shown out of this many */
 
 /* Groups of one size and difficulty: grid size (with the sum row and
  * column), stars, first puzzle, count. */

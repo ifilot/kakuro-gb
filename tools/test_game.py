@@ -268,8 +268,14 @@ def solve(game: Game, k: int, p: dict, wrong_first: bool) -> None:
     check(waved, f"puzzle {k + 1}: no wave after solving")
     check(shown, f"puzzle {k + 1}: overview did not show")
     # src/panel.c: the title on its canvas (from tile 1) at row 2, the counts
-    # (from T_BLACK + 1) from row 8, after the wave
-    game.wait(30)
+    # (from T_BLACK + 1) from row 8, after the wave, and the keys last at row
+    # 16 (the input is flushed then: a press before it is not seen)
+    keys = GFX["T_BLACK"] + 1 + 18 * (int(re.search(r"#define GROUP_COUNT (\d+)", (ROOT / "src/puzzles.h").read_text()).group(1)) + 1)
+    for _ in range(120):
+        if game.reg(WIN_MAP + 32 * 16 + 1) == keys:
+            break
+        game.wait(1)
+    game.wait(2)
     check(game.reg(WIN_MAP + 32 * 2 + 1) == 1, f"puzzle {k + 1}: no title on the overview")
     check(game.reg(WIN_MAP + 32 * 8 + 1) == GFX["T_BLACK"] + 1, f"puzzle {k + 1}: no counts on the overview")
     check(game.reg(WIN_MAP) == GFX["T_BLACK"] and vram_matches(game, GFX["T_BLACK"], GFX["T_BLACK"]),
