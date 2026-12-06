@@ -9,6 +9,7 @@
  * shows for a moment, then the overview comes in on a wave; from there A
  * opens the next puzzle and B the puzzle grid.
  */
+#pragma bank 1                              /* BANK_GAME, banks.h */
 #include <gb/gb.h>
 #include <string.h>
 #include "game.h"
@@ -100,7 +101,7 @@ static void start_puzzle(void)
     clock_start(kept == current ? kept_clock : 0);
 }
 
-static void note(const char *text)
+static void note(uint8_t text)
 {
     status_note(text);
     note_time = NOTE_FRAMES;
@@ -122,7 +123,7 @@ static void solved(void)
         save_end();
     sfx(SFX_SOLVED);
     board_cursor(0);
-    status_note("SOLVED!");
+    status_note(NOTE_SOLVED);
     note_time = 0;
     for (k = 0; k < SOLVED_FRAMES; k++)
         frame();
@@ -163,7 +164,7 @@ static void put_digit(uint8_t d)
     keep_change();
     if (!empty) {
         sfx(SFX_ERROR);
-        note("NOT YET RIGHT");
+        note(NOTE_WRONG);
         return;
     }
     sfx(d ? SFX_PLACE : SFX_ERASE);
@@ -240,7 +241,7 @@ static void close_panel(void)
     state = M_BOARD;
 }
 
-uint8_t game_play(void)
+uint8_t game_play(void) BANKED
 {
     start_puzzle();
     input_flush();

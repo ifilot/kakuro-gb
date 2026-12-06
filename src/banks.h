@@ -14,6 +14,7 @@
 #ifndef BANKS_H
 #define BANKS_H
 
+#define BANK_GAME    1      /* game.c: the course of a puzzle */
 #define BANK_PANEL   2      /* panel.c and the game's tiles and fonts (gfx_game.c) */
 #define BANK_MENU    3      /* menu.c and the menus' graphics (gfx_menu.c) */
 #define BANK_PUZZLES 4      /* the puzzles (puzzle_data.c) */

@@ -27,7 +27,10 @@ extern char status_text[16];                /* the status line's text left of th
 
 void status_draw(void) BANKED;              /* sums of the cursor's runs */
 void status_time(void) BANKED;              /* the clock */
-void status_note(const char *text) BANKED;  /* replaces the sums */
+/* A note in place of the sums. By number: its text is in this bank, where
+ * a caller's text in another bank could not be read. */
+enum { NOTE_SOLVED, NOTE_WRONG };
+void status_note(uint8_t note) BANKED;
 
 /* Puzzle k and the combinations of the cursor's runs, over the board: call
  * panel_info_draw() every frame while it is open (it draws the panel once it

@@ -164,9 +164,11 @@ void status_time(void) BANKED
     bar_print(BAR_LEFT, BAR_RIGHT, clock);
 }
 
-void status_note(const char *s) BANKED
+static const char *const notes[] = { "SOLVED!", "NOT YET RIGHT" };
+
+void status_note(uint8_t note) BANKED
 {
-    *put_str(status_text, s) = 0;
+    *put_str(status_text, notes[note]) = 0;
     bar_print(0, BAR_LEFT, status_text);
 }
 
