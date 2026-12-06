@@ -1,13 +1,16 @@
 # Kakuro for the Game Boy
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue)](CHANGELOG.md)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Language: C](https://img.shields.io/badge/language-C-A8B9CC.svg?logo=c&logoColor=white)](src)
 
 Kakuro, the number crossword, for the Game Boy, in colour on the Game Boy
-Color. There are 80 puzzles, from 6x6 to 8x8, in a 32 KiB ROM-only
-cartridge without battery RAM: nothing is saved. Best times last until the
-Game Boy is switched off, and a puzzle left unsolved is not kept at all.
+Color. There are 602 puzzles, from 6x6 to 8x8 and from one star to four,
+in a 128 KiB MBC1 ROM. On the
+[ATF1502 flash cartridge](https://github.com/ifilot/gameboy-cartridges)
+the game saves in the cartridge's own flash: the best times, the puzzle
+left unsolved and the music setting. In an emulator or the browser they
+last until the game is switched off.
 
 [Play it in your browser](https://ifilot.github.io/kakuro-gb/), in the
 [binjgb](https://github.com/binji/binjgb) emulator, on a Game Boy or a Game
@@ -23,7 +26,7 @@ Boy Color.
   <img src="docs/keypad.png" alt="Entering a digit with the keypad" width="24%">
   <img src="docs/combinations.png" alt="The combinations of the cursor's runs" width="24%">
   <img src="docs/pause.png" alt="The pause menu" width="24%">
-  <img src="docs/quit.png" alt="Quitting a puzzle: it is not kept" width="24%">
+  <img src="docs/kept.png" alt="The grid after quitting: the puzzle is kept" width="24%">
 </p>
 <p align="center">
   <img src="docs/wave.png" alt="The wave from a solved puzzle to the overview" width="24%">
@@ -37,9 +40,13 @@ Boy Color.
 The opening screen shows the maple artwork with a blinking PRESS START.
 Music begins with its fade-in; press START to choose a puzzle group.
 
-Load `build/kakuro.gb` in an emulator (mGBA, SameBoy, BGB, ...) or on a
-flash cartridge. It plays in colour on the Game Boy Color and in shades on
-the others.
+Load `build/kakuro.gb` in an emulator (mGBA, SameBoy, BGB, ...), or
+write it to the ATF1502 flash cartridge with `cartflash` from the
+[reader's tools](https://github.com/ifilot/gameboy-cartridge-reader-gui)
+(`cartflash flash build/kakuro.gb`; that erases the save too). It needs an
+MBC1 cartridge of at least 128 KiB: the 32 KiB ROM-only cartridge of 1.x
+is too small. It plays in colour on the Game Boy Color and in shades on the
+others.
 
 Fill every white cell with a digit from 1 to 9 so that each run of white
 cells adds up to the sum before it: the upper-right triangle is the sum of
@@ -59,29 +66,67 @@ The status line shows the cursor's runs (`→20/4`, `↓16/2`) and the clock.
 When stuck, SELECT lists every combination that makes each sum, plus the
 digits the cell can still take.
 
-On the title screen choose a size (a row) and difficulty (a column), then
-a puzzle; solved ones get a check mark. A group shows 20 puzzles a page:
-move past the left or right edge for the page before or after. Nothing is saved: a puzzle is played in one go
-(quitting loses it, so the game asks first), and best times last until the
-Game Boy is switched off.
+On the title screen choose a size (a row) and a difficulty (a card along
+it), then a puzzle; solved ones get a check mark. A group shows 20 puzzles
+a page: move past the left or right edge for the page before or after.
+
+A puzzle left unsolved is kept from its first digit: QUIT TO MENU leaves
+it, the grid marks it with a dot (STARTED), and opened again it has its
+digits and clock. One puzzle is kept at a time: a digit in another puzzle
+replaces it, and START OVER forgets it. After switching on, the menus open
+at the kept puzzle.
+
+## Saving
+
+On the ATF1502 flash cartridge the game writes every change to the top
+8 KiB of the flash (bank 7, which the ROM leaves empty), with the flash
+commands run from work RAM. The save is a log of small records in one 4 KiB
+sector; when it is full, the state is written afresh into the other sector,
+whose header goes last. Switched off at any moment, even while writing, the
+game comes back with the state before or after the last change
+(`src/save.c`). At power-on it looks for the flash by its ID; without one,
+in an emulator or the browser, nothing is written.
+
+`tools/savefile.py` shows what a cartridge keeps, from a dump:
+
+```sh
+cartflash read dump.gb --banks 8
+python3 tools/savefile.py dump.gb
+```
 
 ## Puzzles
 
-The puzzles come from [kakuro-8bit](https://github.com/ifilot/kakuro-8bit)
-(`assets/puzzles/e5`). That project also forbids two runs from using the
-same set of digits; with the standard rules alone, 26 of them have more
-than one solution. `tools/gen_puzzles.py` adds givens from the stored
-solution (1 to 3 per puzzle) until each has exactly one.
+80 puzzles (`001.puz` to `105.puz`) come from
+[kakuro-8bit](https://github.com/ifilot/kakuro-8bit) (`assets/puzzles/e5`).
+That project also forbids two runs from using the same set of digits; with
+the standard rules alone, 26 of them have more than one solution.
+`tools/gen_puzzles.py` adds givens from the stored solution (1 to 3 per
+puzzle) until each has exactly one.
+
+The other 522 (`1001.puz` to `1522.puz`) were generated for version 2.0:
+random grid shapes with runs of 2 to 4 cells, digits annealed until a
+solver that never guesses rates the puzzle in its group's band. The rating
+sums the effort of the deductions needed, from a run's last empty cell up
+to the sums of a region; one star needs no pencil marks, four stars needs
+analysing runs or regions several times. Each has exactly one solution
+without givens (one-star puzzles have two), and no two puzzles are the
+same, also when mirrored, rotated or transposed. kakuro-8bit's stars agree
+with this rating only loosely, so the older puzzles of a group may be
+easier or harder than the new ones.
 
 | Grid (with the sums) | Difficulty | Puzzles |
 | --- | --- | --- |
-| 6 x 6 | ★★ | 10 |
-| 7 x 7 | ★★ | 20 |
-| 7 x 7 | ★★★ | 10 |
-| 8 x 8 | ★★ | 20 |
-| 8 x 8 | ★★★ | 20 |
+| 6 x 6 | ★ | 86 |
+| 6 x 6 | ★★ | 86 |
+| 7 x 7 | ★★ | 86 |
+| 7 x 7 | ★★★ | 86 |
+| 8 x 8 | ★★ | 86 |
+| 8 x 8 | ★★★ | 86 |
+| 8 x 8 | ★★★★ | 86 |
 
-Puzzles are numbered within their group, from 1.
+Puzzles are numbered within their group, from 1. They are stored as
+32-byte records (the digits as nibbles and a mask of the givens), 512 to a
+ROM bank.
 
 A cell is 16x16 dots, so an 8x8 grid (128 dots) fits the 160x136 dots above
 the status line whole. kakuro-8bit's 9x9 and 10x10 puzzles would not, and
@@ -95,7 +140,7 @@ directory, which is where the Makefile looks by default (`GBDK_HOME`).
 
 ```sh
 curl -sL https://github.com/gbdk-2020/gbdk-2020/releases/download/4.5.0/gbdk-linux64.tar.gz | tar xz -C ~
-make                  # -> build/kakuro.gb, and the ROM space used
+make                  # -> build/kakuro.gb, and the space used in every bank
 ```
 
 The opening artwork alone uses ZX0 compression. `make gfx` uses the
@@ -116,13 +161,13 @@ make test PYTHON=~/.venvs/pyboy/bin/python
 | --- | --- |
 | `make` | Build `build/kakuro.gb` |
 | `make run` | Play in mGBA (arrows; A = `x`, B = `z`, START = Return, SELECT = Backspace) |
-| `make test` | Every puzzle solved in the emulator, see below |
+| `make test` | The save format against a simulated flash, then every puzzle solved in the emulator (`tools/test_game.py`) |
 | `make screenshots` | Every screen -> `build/screens/` |
 | `make docs` | The pictures above, in Game Boy green -> `docs/` |
 | `make sticker` | Printable cartridge label -> `assets/cartridge/` (requires `rsvg-convert`) |
 | `make sticker-zen` | Five illustrated labels with a verified puzzle -> `assets/cartridge/zen-v2/` |
-| `make puzzles` | Regenerate `src/puzzles.[ch]` from `assets/puzzles` |
-| `make gfx` | Regenerate `src/gfx.[ch]`; tile sheet in `build/gfx_preview.png` |
+| `make puzzles` | Regenerate `src/puzzles.[ch]` and `src/puzzle_data*.c` from `assets/puzzles` |
+| `make gfx` | Regenerate `src/gfx.[ch]`, `gfx_game.c` and `gfx_menu.c`; tile sheet in `build/gfx_preview.png` |
 | `make music` | Regenerate `src/music.[ch]` from the notes in `tools/gen_music.py` |
 | `make listen` | The music as PyBoy plays it -> `build/music.wav` |
 | `make site` | The website, the game in the browser -> `_site/` (checked) |

@@ -22,6 +22,10 @@ ROM-only cartridge that 1.x ran on.
 
 ### Added
 
+- 522 new puzzles, 602 in all: seven groups of 86, with 6x6 at one and two
+  stars, 7x7 at two and three, and 8x8 at two, three and four. They were
+  generated and rated by a solver that never guesses; each has exactly one
+  solution and no two are the same, also mirrored, rotated or transposed.
 - Saving in the cartridge's flash: the best times, the puzzle left
   unsolved (its digits and clock) and the music setting, written after
   every change. The save is a log in two 4 KiB sectors at the top of bank
@@ -43,7 +47,8 @@ ROM-only cartridge that 1.x ran on.
 - QUIT TO MENU no longer asks: the puzzle is kept. START OVER forgets it,
   and a digit in another puzzle replaces it.
 - The title shows a row a size, with a card for each difficulty, and the
-  stars count out of four.
+  stars count out of four. The overview after a solved puzzle has a line
+  for each of the seven groups.
 - Puzzles are stored as 32-byte records (the digits and a mask of the
   givens), for up to 1024 puzzles.
 
